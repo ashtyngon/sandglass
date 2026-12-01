@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16257d">
+<title>Sandglass</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sandglass">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{
+  /* Two worlds: lapis field with gold sand for focus, deep green with pearl sand for rest.
+     Layout: full-bleed 3D stage, task name on top, clock and actions docked in the thumb zone. */
+  --field:#16257d; --deep:#0b1450; --glow:#2b43c6;
+  --ivory:#f6efde; --sand:#f3b73f; --sand-ink:#2a1a00;
+  --line:rgba(246,239,222,.3); --dim:rgba(246,239,222,.64); --veil:rgba(246,239,222,.07);
+  --f-num:"Halibut Condensed","Didot","Bodoni 72",Georgia,serif;
+  --f-name:"Mazius Display","Didot",Georgia,serif;
+  --f-ui:"Apfel Grotezk","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --tsize:clamp(60px,min(25.5vw,14.5vh),128px);
+  color-scheme:dark;
+}
+body[data-kind="rest"]{ --field:#1a4a30; --deep:#0b2415; --glow:#2d7a4a; --sand:#f1e7d8; --sand-ink:#12251d; }
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--deep); color:var(--ivory); font-family:var(--f-ui); font-size:17px; line-height:1.25;
+  overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none; touch-action:manipulation; -webkit-font-smoothing:antialiased;
+}
+#bg{position:fixed;inset:0;background:radial-gradient(120% 70% at 50% 40%,var(--glow) 0%,var(--field) 45%,var(--deep) 100%);transition:opacity .6s}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+
+.hx{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;visibility:hidden;pointer-events:none}
+
+/* ---------- controls ---------- */
+.btn{
+  position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:60px; padding:0 22px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  font:500 20px/1 var(--f-ui); color:var(--ivory);
+  border:1.5px solid var(--line); background:var(--veil);
+  transition:transform .16s cubic-bezier(.3,1.7,.5,1), background-color .25s, border-color .25s, color .25s, opacity .25s;
+}
+.btn:active,.btn.pop{transform:scale(.94)}
+.btn.solid{background:var(--ivory);color:var(--deep);border-color:var(--ivory)}
+.btn.sand{background:var(--sand);color:var(--sand-ink);border-color:var(--sand)}
+.btn.round{width:52px;min-width:52px;min-height:52px;padding:0}
+.btn.small{min-height:44px;padding:0 14px;font-size:16px}
+.btn.round.small{width:44px;min-width:44px}
+.btn svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn:focus-visible,#name:focus-visible,input:focus-visible{outline:2px solid var(--sand);outline-offset:3px}
+
+/* ---------- main screen ---------- */
+#ui{
+  position:fixed; inset:0; max-width:520px; margin:0 auto; display:flex; flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 18px) calc(env(safe-area-inset-bottom,0px) + 18px) calc(env(safe-area-inset-left,0px) + 18px);
+  transition:transform .5s cubic-bezier(.2,.9,.2,1), opacity .4s;
+}
+body[data-sheet="open"] #ui{transform:scale(.96);opacity:.35;pointer-events:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
+.seg{display:flex;padding:3px;border-radius:999px;border:1.5px solid var(--line);transition:opacity .3s}
+.seg label{position:relative;display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;font:500 16px/1 var(--f-ui);color:var(--dim);cursor:pointer;transition:background-color .25s,color .25s}
+body[data-kind="focus"] .seg [data-act="kind-focus"],body[data-kind="rest"] .seg [data-act="kind-rest"]{background:var(--ivory);color:var(--deep)}
+.mid{position:relative;display:flex;align-items:center;justify-content:center}
+#extend{position:absolute;transition:opacity .3s, transform .16s cubic-bezier(.3,1.7,.5,1)}
+body:not([data-phase="idle"]) .top .seg{opacity:0;pointer-events:none}
+body:not([data-phase="running"]):not([data-phase="paused"]) #extend{opacity:0;pointer-events:none}
+#chipTxt{font-variant-numeric:tabular-nums}
+body[data-sound="off"] #sndOn,body:not([data-sound="off"]) #sndOff{display:none}
+
+.namewrap{display:flex;justify-content:center;margin-top:10px;min-height:48px}
+#name{
+  display:inline-block; min-width:2ch; max-width:100%; padding:2px 8px 6px;
+  font:italic 400 31px/1.2 var(--f-name); color:var(--ivory); text-align:center;
+  border-bottom:1.5px dotted var(--line); outline:none; white-space:nowrap; overflow:hidden;
+  -webkit-user-select:text; user-select:text; caret-color:var(--sand); cursor:text;
+}
+#name:focus{border-bottom:1.5px solid var(--sand)}
+
+#stage{flex:1;min-height:0;display:block;position:relative;touch-action:none;cursor:grab}
+
+.dock{position:relative;height:calc(var(--tsize) + 96px)}
+.live,.fin{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;transition:opacity .4s, transform .5s cubic-bezier(.2,.9,.2,1)}
+body[data-phase="done"] .live, body:not([data-phase="done"]) .fin{opacity:0;pointer-events:none;transform:translateY(14px)}
+
+.clock{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:6px}
+#time{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;font:400 var(--tsize)/.92 var(--f-num);white-space:nowrap;font-variant-numeric:lining-nums;padding-bottom:.04em}
+body[data-long="1"] #time{font-size:calc(var(--tsize)*.74)}
+#tl{text-align:right} #tr{text-align:left} #tc{padding:0 .035em}
+body:not([data-phase="idle"]) #minus, body:not([data-phase="idle"]) #plus{visibility:hidden}
+
+.actions{display:flex;gap:12px;margin-top:14px;min-height:64px}
+.actions .btn{flex:1;min-height:64px;display:none;font-size:21px}
+body[data-phase="idle"] .actions [data-show~="idle"],
+body[data-phase="running"] .actions [data-show~="running"],
+body[data-phase="paused"] .actions [data-show~="paused"]{display:inline-flex}
+
+#earned{font:400 calc(var(--tsize)*.62)/1 var(--f-num);text-align:center;color:var(--sand)}
+#todayline{margin-top:8px;text-align:center;font:400 18px/1.2 var(--f-ui);color:var(--dim)}
+#todayTotal{color:var(--ivory);font-variant-numeric:tabular-nums}
+.gorow{display:flex;gap:10px;margin-top:16px;min-height:64px}
+.gorow .go{flex:1;min-width:0;min-height:64px;padding:0 14px;flex-direction:column;gap:4px}
+.go .lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:19px;line-height:1.1}
+.go .mins{font-size:14px;opacity:.72}
+.gorow .btn.round{min-height:64px;width:64px;min-width:64px}
+
+/* ---------- today sheet ---------- */
+#scrim{position:fixed;inset:0;display:block;background:rgba(4,8,36,.45);opacity:0;pointer-events:none;transition:opacity .4s}
+body[data-sheet="open"] #scrim{opacity:1;pointer-events:auto}
+#sheet{
+  position:fixed; left:0; right:0; bottom:0; max-width:560px; margin:0 auto; height:min(88%,760px); display:flex; flex-direction:column;
+  background:var(--deep); border-top:1.5px solid var(--line); border-radius:30px 30px 0 0;
+  transform:translateY(104%); transition:transform .55s cubic-bezier(.2,.95,.2,1), background-color .6s;
+  padding:0 calc(env(safe-area-inset-right,0px) + 20px) 0 calc(env(safe-area-inset-left,0px) + 20px);
+}
+body[data-sheet="open"] #sheet{transform:none}
+.sheethead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px 0 14px}
+#sumTotal{font:400 58px/1 var(--f-num)}
+#sumSplit{margin-top:8px;color:var(--dim);font-size:16px;font-variant-numeric:tabular-nums}
+.sheetbody{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 28px)}
+.sheetbody h2{margin:20px 0 4px;font:italic 400 25px/1.2 var(--f-name);color:var(--sand)}
+.sheetbody ul{list-style:none;margin:0;padding:0}
+.sheetbody li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--veil)}
+.rowmain{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
+#listDone .rowmain{cursor:default}
+.bead{flex:none;width:14px;height:14px;border-radius:50%;background:#f3b73f;box-shadow:inset -2px -2px 3px rgba(0,0,0,.25), inset 2px 2px 3px rgba(255,255,255,.5)}
+.bead.rest{background:#f1e7d8}
+.bead.open{background:transparent;box-shadow:none;border:1.5px solid #f3b73f}
+.bead.open.rest{border-color:#f1e7d8}
+.rname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}
+.rmin{flex:none;color:var(--dim);font-size:16px;font-variant-numeric:tabular-nums}
+.x{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;color:var(--dim);border-radius:50%}
+.x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#addForm{margin:12px 0 0;display:flex;flex-direction:column;gap:10px}
+#addName{
+  flex:1; min-width:0; min-height:56px; padding:0 18px; border-radius:999px; border:1.5px solid var(--line); background:var(--veil);
+  color:var(--ivory); font:400 18px/1 var(--f-ui); -webkit-user-select:text; user-select:text; outline:none; caret-color:var(--sand);
+}
+#addName:focus{border-color:var(--sand)}
+.addrow{display:flex;align-items:center;gap:10px}
+.addrow .btn.solid{min-height:56px}
+.addrow .stepper{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:2px;font-size:17px;font-variant-numeric:tabular-nums}
+#addMin{min-width:4.2em;text-align:center}
+#addForm[data-kind="focus"] [data-act="add-focus"],#addForm[data-kind="rest"] [data-act="add-rest"]{background:var(--ivory);color:var(--deep)}
+
+@media (max-height:640px){
+  .namewrap{margin-top:2px;min-height:42px} #name{font-size:26px}
+  .actions,.actions .btn,.gorow,.gorow .go,.gorow .btn.round{min-height:56px}
+  .dock{height:calc(var(--tsize) + 84px)}
+}
+/* phone on its side: the glass takes the left half, the controls the right */
+@media (orientation:landscape) and (max-height:560px){
+  :root{--tsize:clamp(52px,min(12.5vw,29vh),120px)}
+  #ui{max-width:none;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:auto auto 1fr;column-gap:20px;
+    padding:calc(env(safe-area-inset-top,0px) + 10px) calc(env(safe-area-inset-right,0px) + 18px) calc(env(safe-area-inset-bottom,0px) + 14px) calc(env(safe-area-inset-left,0px) + 18px)}
+  #stage{grid-column:1;grid-row:1 / -1}
+  .top{grid-column:2;grid-row:1}
+  .namewrap{grid-column:2;grid-row:2;margin-top:4px;min-height:42px}
+  #name{font-size:26px}
+  .dock{grid-column:2;grid-row:3;align-self:end;height:calc(var(--tsize) + 84px)}
+  .actions,.actions .btn,.gorow,.gorow .go,.gorow .btn.round{min-height:56px}
+  .actions,.gorow{margin-top:10px}
+  #todayline{margin-top:4px}
+  #sheet{height:94%}
+  .sheethead{padding:14px 0 8px} #sumTotal{font-size:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body data-kind="focus" data-phase="idle">
+<div id="bg"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<main id="ui">
+  <div class="top">
+    <label class="btn round small" data-act="sound" role="button" tabindex="0" aria-label="Sound">
+      <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+      <svg id="sndOn" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <svg id="sndOff" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    </label>
+    <div class="mid">
+      <div class="seg" role="group" aria-label="Kind">
+        <label data-act="kind-focus" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Focus</label>
+        <label data-act="kind-rest" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Rest</label>
+      </div>
+      <label class="btn small" id="extend" data-act="extend" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">+5 min</label>
+    </div>
+    <label class="btn small" data-act="sheet-open" role="button" tabindex="0" aria-label="Today">
+      <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.6" cy="7" r=".9"/><circle cx="4.6" cy="12" r=".9"/><circle cx="4.6" cy="17" r=".9"/></svg>
+      <span id="chipTxt">0 min</span>
+    </label>
+  </div>
+
+  <div class="namewrap"><span id="name" contenteditable="plaintext-only" role="textbox" aria-label="Name" spellcheck="false" enterkeyhint="done">Focus</span></div>
+
+  <label id="stage" data-act="glass" aria-hidden="true"><input class="hx" type="checkbox" switch tabindex="-1"></label>
+
+  <div class="dock">
+    <div class="live">
+      <div class="clock">
+        <label class="btn round" id="minus" data-act="minus" role="button" tabindex="0" aria-label="Less time">
+          <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+        </label>
+        <div id="time" role="timer" aria-label="Time left"><span id="tl"></span><span id="tc">:</span><span id="tr"></span></div>
+        <label class="btn round" id="plus" data-act="plus" role="button" tabindex="0" aria-label="More time">
+          <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+        </label>
+      </div>
+      <div class="actions">
+        <label class="btn sand" data-act="start" data-show="idle" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Start</label>
+        <label class="btn" data-act="pause" data-show="running" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Pause</label>
+        <label class="btn sand" data-act="resume" data-show="paused" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Resume</label>
+        <label class="btn solid" data-act="done" data-show="running paused" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Done</label>
+      </div>
+    </div>
+    <div class="fin" aria-live="polite">
+      <div id="earned"></div>
+      <div id="todayline">Today <span id="todayTotal"></span></div>
+      <div class="gorow">
+        <label class="btn round" data-act="go-close" role="button" tabindex="0" aria-label="Close">
+          <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </label>
+        <label class="btn go" id="goSecond" data-act="go-second" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true"><span class="lbl"></span><span class="mins"></span></label>
+        <label class="btn go sand" id="goPrimary" data-act="go-primary" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true"><span class="lbl"></span><span class="mins"></span></label>
+      </div>
+    </div>
+  </div>
+</main>
+
+<label id="scrim" data-act="sheet-close" aria-hidden="true"><input class="hx" type="checkbox" switch tabindex="-1"></label>
+<section id="sheet" aria-label="Today" aria-hidden="true">
+  <div class="sheethead">
+    <div><div id="sumTotal"></div><div id="sumSplit"></div></div>
+    <label class="btn round" data-act="sheet-close" role="button" tabindex="0" aria-label="Close">
+      <input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </label>
+  </div>
+  <div class="sheetbody">
+    <h2>Next</h2>
+    <ul id="listNext"></ul>
+    <form id="addForm" autocomplete="off" data-kind="focus">
+      <div class="addrow">
+        <input id="addName" type="text" maxlength="40" aria-label="Name of the next block" enterkeyhint="done">
+        <label class="btn solid" data-act="add" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Add</label>
+      </div>
+      <div class="addrow">
+        <div class="seg" role="group" aria-label="Kind">
+          <label data-act="add-focus" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Focus</label>
+          <label data-act="add-rest" role="button" tabindex="0"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true">Rest</label>
+        </div>
+        <div class="stepper">
+          <label class="btn round small" data-act="add-minus" role="button" tabindex="0" aria-label="Less time"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></label>
+          <span id="addMin">25 min</span>
+          <label class="btn round small" data-act="add-plus" role="button" tabindex="0" aria-label="More time"><input class="hx" type="checkbox" switch tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></label>
+        </div>
+      </div>
+    </form>
+    <h2 id="hDone">Done</h2>
+    <ul id="listDone"></ul>
+  </div>
+</section>
+
+<label id="hxScript" aria-hidden="true" style="display:none"><input type="checkbox" switch tabindex="-1"></label>
+
+<script src="three.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const now = () => Date.now();
+const uid = () => now().toString(36) + Math.random().toString(36).slice(2, 6);
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LADDER = [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120];
+const MAXN = 1800;
+const KEY = 'sandglass.v1';
+const beadsFor = sec => clamp(Math.round(sec / 2), 20, MAXN);
+
+function fmtClock(sec) {
+  const s = Math.max(0, Math.ceil(sec - 1e-6));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
+}
+function fmtDur(sec) {
+  if (sec <= 0) return '0 min';
+  const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), r = m % 60;
+  return h ? (r ? h + ' h ' + r + ' min' : h + ' h') : m + ' min';
+}
+
+/* ================= state ================= */
+let S = { kind: 'focus', name: 'Focus', focusName: 'Focus', planned: 1500, plan0: 1500, phase: 'idle', acc: 0, since: 0, startedAt: 0, planId: null, sound: true, lastFocus: 25, lastRest: 5, t: 0 };
+let D = { date: dayKey(), blocks: [], next: [], t: 0 };
+let busy = false, lastBlock = null, lastTouch = 0, sheetOpen = false;
+let add = { kind: 'focus', idx: 7 };
+
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o && o.S && typeof o.S === 'object') adoptS(o.S);
+    if (o && o.D && typeof o.D === 'object') adoptD(o.D);
+  } catch (e) {}
+}
+function adoptS(r) {
+  const n = Object.assign({}, S);
+  for (const k of Object.keys(S)) if (typeof r[k] === typeof S[k] || (k === 'planId' && (r[k] === null || typeof r[k] === 'string'))) n[k] = r[k];
+  if (n.kind !== 'focus' && n.kind !== 'rest') n.kind = 'focus';
+  n.planned = clamp(Math.round(n.planned) || 1500, 60, 10800);
+  n.plan0 = clamp(Math.round(n.plan0) || n.planned, 60, 10800);
+  if (!['idle', 'running', 'paused'].includes(n.phase)) n.phase = 'idle';
+  n.name = String(n.name || '').slice(0, 40) || (n.kind === 'rest' ? 'Rest' : 'Focus');
+  n.focusName = String(n.focusName || 'Focus').slice(0, 40);
+  S = n;
+}
+function cleanBlock(b, done) {
+  if (!b || typeof b !== 'object') return null;
+  const o = { id: String(b.id || uid()).slice(0, 24), kind: b.kind === 'rest' ? 'rest' : 'focus', name: String(b.name || '').slice(0, 40) || 'Focus', planned: clamp(Math.round(+b.planned) || 1500, 60, 10800) };
+  if (done) { o.actual = clamp(Math.round(+b.actual) || 0, 0, 10800); o.start = +b.start || 0; o.end = +b.end || 0; }
+  return o;
+}
+function adoptD(r) {
+  D = {
+    date: typeof r.date === 'string' ? r.date : dayKey(),
+    blocks: Array.isArray(r.blocks) ? r.blocks.map(b => cleanBlock(b, true)).filter(Boolean).slice(0, 200) : [],
+    next: Array.isArray(r.next) ? r.next.map(b => cleanBlock(b, false)).filter(Boolean).slice(0, 50) : [],
+    t: +r.t || 0
+  };
+}
+function checkDay() {
+  const today = dayKey();
+  if (D.date === today) return false;
+  try { if (D.blocks.length) localStorage.setItem(KEY + '.' + D.date, JSON.stringify(D)); } catch (e) {}
+  D = { date: today, blocks: [], next: D.next, t: now() };
+  return true;
+}
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify({ S, D })); } catch (e) {} }
+function save(what) {
+  const t = now();
+  if (what !== 'D') S.t = t;
+  if (what !== 'S') D.t = t;
+  saveLocal();
+  cloudPush(what);
+}
+
+/* ---- cloud copy (works when the page is opened signed in; local copy otherwise) ---- */
+let coll = null;
+const pend = {}, writing = {};
+function cloudPush(what) {
+  if (!coll) return;
+  if (what !== 'D') put('state', { S: JSON.parse(JSON.stringify(S)), t: S.t });
+  if (what !== 'S') put('day-' + D.date, JSON.parse(JSON.stringify(D)));
+}
+function put(key, data) { pend[key] = data; pump(key); }
+async function pump(key, retried) {
+  if (writing[key] || !(key in pend) || !coll) return;
+  writing[key] = true;
+  const data = pend[key]; delete pend[key];
+  try { await coll.doc(key).set(data); }
+  catch (e) {
+    if (e && e.code === 'unavailable' && !retried) {
+      if (!(key in pend)) pend[key] = data;
+      await new Promise(r => setTimeout(r, 1200 + Math.random() * 1200));
+      writing[key] = false; return pump(key, true);
+    }
+    if (e && (e.code === 'revoked' || e.code === 'not_granted' || e.code === 'capability_disabled')) coll = null;
+  }
+  writing[key] = false;
+  if (key in pend) pump(key);
+}
+async function cloudInit() {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const id = await user.id();
+    if (!id) return;
+    const c = db.collection('data/users/' + id);
+    const [st, dy] = await Promise.all([c.doc('state').get(), c.doc('day-' + D.date).get()]);
+    coll = c;
+    let took = false;
+    const rs = st.exists ? st.data() : null, rd = dy.exists ? dy.data() : null;
+    if (rs && rs.S && +rs.t > S.t) { adoptS(JSON.parse(JSON.stringify(rs.S))); S.t = +rs.t; took = true; } else if (S.t) cloudPush('S');
+    if (rd && +rd.t > D.t) { adoptD(JSON.parse(JSON.stringify(rd))); took = true; } else if (D.t) cloudPush('D');
+    if (took) { saveLocal(); boot(true); }
+  } catch (e) { coll = null; }
+}
+
+/* ================= sound ================= */
+const sfx = (() => {
+  let ctx = null, master = null, nbuf = null;
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        ctx = new AC();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 6;
+        master = ctx.createGain(); master.gain.value = 0.75;
+        master.connect(comp); comp.connect(ctx.destination);
+      } catch (e) { ctx = null; return null; }
+    }
+    if (ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    return ctx;
+  }
+  const ok = () => S.sound && ctx && ctx.state === 'running';
+  function tone(f, t0, dur, g, type, f2) {
+    const o = ctx.createOscillator(), a = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(a); a.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function bell(f, t0, dur, g) { tone(f, t0, dur, g); tone(f * 2, t0, dur * 0.6, g * 0.32); tone(f * 2.76, t0, dur * 0.34, g * 0.2); tone(f * 5.4, t0, dur * 0.16, g * 0.08); }
+  function hiss(t0, dur, g, f0, f1, q) {
+    if (!nbuf) { nbuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = ctx.createBufferSource(); n.buffer = nbuf; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q || 1.1;
+    bp.frequency.setValueAtTime(f0, t0); bp.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const a = ctx.createGain(); a.gain.setValueAtTime(0.0001, t0); a.gain.exponentialRampToValueAtTime(g, t0 + dur * 0.3); a.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    n.connect(bp); bp.connect(a); a.connect(master); n.start(t0); n.stop(t0 + dur + 0.05);
+  }
+  const SCALE = [0, 2, 4, 7, 9];
+  const note = i => 392 * Math.pow(2, (Math.floor(i / 5) * 12 + SCALE[((i % 5) + 5) % 5]) / 12);
+  return {
+    unlock: ensure,
+    tap() { if (!ok()) return; const t = ctx.currentTime; tone(210, t, 0.07, 0.22, 'sine', 120); tone(1900, t, 0.02, 0.05, 'triangle'); },
+    step(i) { if (!ok()) return; const t = ctx.currentTime; bell(note(i), t, 0.42, 0.2); hiss(t, 0.16, 0.05, 2500, 5200, 0.9); },
+    start() { if (!ok()) return; const t = ctx.currentTime; hiss(t, 0.7, 0.11, 700, 3800, 0.8); bell(587.33, t + 0.02, 0.6, 0.2); bell(880, t + 0.14, 0.9, 0.22); },
+    pause() { if (!ok()) return; const t = ctx.currentTime; bell(659.25, t, 0.4, 0.17); bell(440, t + 0.11, 0.6, 0.17); },
+    resume() { if (!ok()) return; const t = ctx.currentTime; hiss(t, 0.4, 0.07, 900, 3200, 0.8); bell(440, t, 0.4, 0.17); bell(659.25, t + 0.11, 0.6, 0.19); },
+    tink(v) { if (!ok()) return; const t = ctx.currentTime; const f = 1900 + Math.random() * 900; tone(f, t, 0.09, 0.05 * (v || 1)); tone(f * 2.4, t, 0.04, 0.02 * (v || 1)); },
+    count(i) { if (!ok()) return; const t = ctx.currentTime; bell(note(i), t, 0.5, 0.11 + i * 0.008); },
+    glass() { if (!ok()) return; const t = ctx.currentTime; const f = 1250 + Math.random() * 500; bell(f, t, 0.9, 0.16); tone(f * 0.5, t, 0.2, 0.07); },
+    flip() { if (!ok()) return; const t = ctx.currentTime; hiss(t, 0.9, 0.1, 400, 2600, 0.7); hiss(t + 0.75, 0.9, 0.12, 3800, 1500, 0.8); },
+    sheet(up) { if (!ok()) return; const t = ctx.currentTime; tone(up ? 300 : 420, t, 0.12, 0.14, 'sine', up ? 520 : 260); },
+    done() {
+      if (!ok()) return; const t = ctx.currentTime;
+      tone(146.83, t, 2.2, 0.16); tone(220, t, 1.9, 0.09);
+      [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => bell(f, t + i * 0.085, 2.4 - i * 0.2, 0.2));
+      bell(1760, t + 0.52, 1.9, 0.14); bell(2349.32, t + 0.66, 1.5, 0.08);
+      hiss(t, 1.3, 0.05, 3500, 9000, 0.6);
+    }
+  };
+})();
+
+/* ================= haptics =================
+   iPhone: Safari plays its own tick when a real tap toggles a switch, so every control is a label that holds a
+   hidden switch. Android: the Vibration API. Older iOS (18.0 to 26.4) also ticks on scripted clicks. */
+const vib = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+const hxScript = $('#hxScript');
+function scriptTicks(n, gap) { for (let i = 0; i < n; i++) setTimeout(() => { try { hxScript.click(); } catch (e) {} }, i * (gap || 90)); }
+
+/* ================= 3D scene ================= */
+function makeScene(canvas, stageEl) {
+  const T = window.THREE;
+  if (!T) return null;
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' }); }
+  catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
+
+  const H = 1.3, R = 0.8, RN = 0.078, WALL = 0.022, RB = 0.042;
+  const ri = y => { const t = Math.min(1, Math.abs(y) / H); return RN + (R - RN) * Math.pow(Math.sin(Math.PI * t * 0.78), 1.6); };
+  const lin = hex => new T.Color(hex).convertSRGBToLinear();
+  const WORLD = {
+    focus: { inner: [0.20, 0.31, 0.86], field: [0.086, 0.145, 0.49], deep: [0.035, 0.063, 0.27], beads: ['#ffd36b', '#f8bd45', '#eda92d', '#ffe39a'], metal: 1.0, rough: 0.26, env: 1.35, key: 1.5, hemi: 0.45, rim: [0.72, 0.82, 1.0], glow: '#ffb648', dust: [1.0, 0.74, 0.3] },
+    rest: { inner: [0.19, 0.50, 0.30], field: [0.102, 0.29, 0.188], deep: [0.043, 0.141, 0.082], beads: ['#f3e9da', '#e9dccb', '#dfcfbc', '#f8f1e6'], metal: 0.12, rough: 0.3, env: 0.75, key: 0.75, hemi: 0.22, rim: [0.95, 1.0, 0.84], glow: '#fff3da', dust: [1.0, 0.95, 0.82] }
+  };
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(26, 1, 0.1, 100);
+
+  /* background field, drawn in the canvas so the glass highlights add onto a known colour */
+  const bgU = { uInner: { value: new T.Vector3() }, uField: { value: new T.Vector3() }, uDeep: { value: new T.Vector3() }, uCenter: { value: new T.Vector2(0.5, 0.6) }, uAspect: { value: 1 }, uFlash: { value: 0 } };
+  const bg = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: bgU, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: [
+      'varying vec2 vUv; uniform vec3 uInner; uniform vec3 uField; uniform vec3 uDeep; uniform vec2 uCenter; uniform float uAspect; uniform float uFlash;',
+      'void main(){ vec2 p = vUv - uCenter; p.x *= uAspect; float d = length(p) / max(1.0, uAspect * 0.62);',
+      ' vec3 c = mix(uInner, uField, smoothstep(0.0, 0.40, d)); c = mix(c, uDeep, smoothstep(0.28, 0.92, d));',
+      ' c += uFlash * vec3(1.0, 0.86, 0.6) * (1.0 - smoothstep(0.0, 0.62, d)) * 0.4;',
+      ' float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) * 0.024;',
+      ' gl_FragColor = vec4(c, 1.0); }'
+    ].join('\n')
+  }));
+  bg.frustumCulled = false; bg.renderOrder = -1000; scene.add(bg);
+
+  /* studio reflections, generated: a tall key strip, a warm rim strip and a top panel */
+  const pmrem = new T.PMREMGenerator(renderer);
+  function buildEnv(w) {
+    const sc = new T.Scene();
+    const g = new T.SphereGeometry(30, 32, 16);
+    const col = new Float32Array(g.attributes.position.count * 3);
+    const tint = new T.Color(w.field[0], w.field[1], w.field[2]).convertSRGBToLinear();
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      const h = g.attributes.position.getY(i) / 30;
+      const k = h > 0 ? 0.55 + 0.9 * h : 0.55 * (1 + h * 0.8);
+      col[i * 3] = tint.r * k * 1.1 + (h > 0 ? h * 0.2 : 0); col[i * 3 + 1] = tint.g * k * 1.1 + (h > 0 ? h * 0.22 : 0); col[i * 3 + 2] = tint.b * k * 1.1 + (h > 0 ? h * 0.25 : 0);
+    }
+    g.setAttribute('color', new T.BufferAttribute(col, 3));
+    sc.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+    const panel = (pw, ph, x, y, z, hex, k) => {
+      const m = new T.Mesh(new T.PlaneGeometry(pw, ph), new T.MeshBasicMaterial({ color: new T.Color(hex).multiplyScalar(k), side: T.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m);
+    };
+    panel(2.6, 30, -15, 4, 12, 0xffffff, 9);
+    panel(1.2, 26, 17, 2, 6, 0xffe9c8, 6);
+    panel(12, 4, 0, 22, 2, 0xffffff, 2.2);
+    panel(1.6, 12, 9, -2, 17, 0xffffff, 1.2);
+    const tex = pmrem.fromScene(sc, 0.03).texture;
+    g.dispose();
+    return tex;
+  }
+  const ENV = { focus: buildEnv(WORLD.focus), rest: buildEnv(WORLD.rest) };
+  const hemi = new T.HemisphereLight(0xffffff, 0x1b2a80, 0.45); scene.add(hemi);
+  const key = new T.DirectionalLight(0xffffff, 1.5); key.position.set(-3, 4, 5); scene.add(key);
+
+  const gTilt = new T.Group(), gFlip = new T.Group(), gYaw = new T.Group();
+  gTilt.rotation.x = 0.17; scene.add(gTilt); gTilt.add(gFlip); gFlip.add(gYaw);
+
+  /* glass: one blown form with flat ends */
+  const pts = [], yb = -H - 0.04, re = ri(H) + WALL;
+  pts.push(new T.Vector2(0.0001, yb), new T.Vector2(re * 0.5, yb), new T.Vector2(re - 0.05, yb));
+  for (let i = 1; i <= 5; i++) { const a = -Math.PI / 2 + (i / 6) * Math.PI / 2; pts.push(new T.Vector2(re - 0.05 + 0.05 * Math.cos(a), -H + 0.01 + 0.05 * Math.sin(a))); }
+  for (let i = 0; i <= 120; i++) { const y = (-H + 0.01) + (2 * H - 0.02) * i / 120; pts.push(new T.Vector2(ri(y) + WALL, y)); }
+  for (let i = 5; i >= 1; i--) { const a = -Math.PI / 2 + (i / 6) * Math.PI / 2; pts.push(new T.Vector2(re - 0.05 + 0.05 * Math.cos(a), H - 0.01 - 0.05 * Math.sin(a))); }
+  pts.push(new T.Vector2(re - 0.05, -yb), new T.Vector2(re * 0.5, -yb), new T.Vector2(0.0001, -yb));
+  const glassGeo = new T.LatheGeometry(pts, 72);
+  const glassFront = new T.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.03, reflectivity: 0.62, clearcoat: 0, envMapIntensity: 1.0, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide });
+  const glassBack = glassFront.clone(); glassBack.side = T.BackSide; glassBack.envMapIntensity = 0.3;
+  const rimMat = new T.ShaderMaterial({
+    transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide,
+    uniforms: { uCol: { value: new T.Vector3(0.72, 0.82, 1.0) } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vN; varying vec3 vV; uniform vec3 uCol; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.6); gl_FragColor = vec4(uCol * (0.012 + f * 0.42), 1.0); }'
+  });
+  const mBack = new T.Mesh(glassGeo, glassBack); mBack.renderOrder = 1;
+  const mFront = new T.Mesh(glassGeo, glassFront); mFront.renderOrder = 6;
+  const mRim = new T.Mesh(glassGeo, rimMat); mRim.renderOrder = 7;
+  gYaw.add(mBack, mFront, mRim);
+
+  /* beads: a close-packed lattice inside one chamber, mirrored for the other */
+  const lattice = [];
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
+  {
+    const d = 2 * RB * 1.035, dy = d * Math.sqrt(2 / 3), dz = d * Math.sqrt(3) / 2;
+    let layer = 0;
+    for (let y = -H + RB * 1.02; y < -0.10; y += dy, layer++) {
+      const rmax = ri(y) - RB * 1.04; if (rmax <= 0) continue;
+      if (rmax < d * 0.6) { lattice.push([0, y, 0, 0]); continue; }
+      /* one ring of beads rests against the glass, the rest pack inside it */
+      const nr = Math.max(3, Math.floor(2 * Math.PI * rmax / d)), a0 = (layer % 2) ? Math.PI / nr : 0;
+      for (let k = 0; k < nr; k++) { const a = a0 + k / nr * 2 * Math.PI; lattice.push([rmax * Math.cos(a), y + rnd() * RB * 0.1, rmax * Math.sin(a), rmax]); }
+      const rin = rmax - d * 0.9;
+      const ox = (layer % 2) ? d * 0.5 : 0, oz = (layer % 2) ? dz / 3 : 0, n = Math.ceil(rmax / dz) + 2;
+      for (let iz = -n; iz <= n; iz++) {
+        const z = iz * dz + oz, xo = (iz & 1) ? d * 0.5 : 0;
+        for (let ix = -n; ix <= n; ix++) {
+          const x = ix * d + xo + ox, rr = Math.hypot(x, z);
+          if (rr <= rin) lattice.push([x + rnd() * RB * 0.16, y + rnd() * RB * 0.12, z + rnd() * RB * 0.16, rr]);
+        }
+      }
+    }
+  }
+  lattice.forEach(p => { p[4] = rnd() * 0.07; p[5] = rnd() * 0.05; });   /* a little disorder so the heap has no clean terraces */
+  const botS = lattice.slice().sort((a, b) => (a[1] + 0.55 * a[3] + a[4]) - (b[1] + 0.55 * b[3] + b[4])).slice(0, MAXN);
+  const topS = lattice.slice().sort((a, b) => (-a[1] - 0.3 * a[3] + a[5]) - (-b[1] - 0.3 * b[3] + b[5])).slice(0, MAXN).map(p => [p[0], -p[1], p[2]]);
+
+  const beadGeo = new T.IcosahedronGeometry(RB, 1);
+  const beadMat = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.27, envMapIntensity: 1.15 });
+  const M4 = new T.Matrix4(), C = new T.Color();
+  const inst = cap => { const m = new T.InstancedMesh(beadGeo, beadMat, cap); m.instanceColor = new T.BufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.frustumCulled = false; gYaw.add(m); return m; };
+  const mTop = inst(MAXN), mBot = inst(MAXN), mCeil = inst(MAXN), mFly = inst(24);
+  for (let i = 0; i < MAXN; i++) {
+    M4.makeTranslation(topS[i][0], topS[i][1], topS[i][2]); mTop.setMatrixAt(i, M4);
+    M4.makeTranslation(botS[i][0], botS[i][1], botS[i][2]); mBot.setMatrixAt(i, M4);
+    M4.makeTranslation(-botS[i][0], -botS[i][1], botS[i][2]); mCeil.setMatrixAt(i, M4);
+  }
+  mTop.count = 0; mBot.count = 0; mCeil.count = 0; mFly.count = 0;
+  const pick = i => { const h = (i * 2654435761 >>> 0) % 100; return h < 34 ? 0 : h < 72 ? 1 : h < 92 ? 2 : 3; };
+  function paint(kind) {
+    const pal = WORLD[kind].beads.map(lin);
+    for (let i = 0; i < MAXN; i++) { C.copy(pal[pick(i)]); mTop.setColorAt(i, C); C.copy(pal[pick(i + 911)]); mBot.setColorAt(i, C); mCeil.setColorAt(i, C); }
+    for (let i = 0; i < 24; i++) { C.copy(pal[pick(i + 5)]); mFly.setColorAt(i, C); }
+    [mTop, mBot, mCeil, mFly].forEach(m => { m.instanceColor.needsUpdate = true; });
+  }
+
+  /* floor shadow and the light the sand throws */
+  function radial(stops) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    stops.forEach(s => gr.addColorStop(s[0], s[1])); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(c);
+  }
+  const shadow = new T.Mesh(new T.PlaneGeometry(2.6, 2.6), new T.MeshBasicMaterial({ map: radial([[0, 'rgba(0,0,0,.6)'], [0.35, 'rgba(0,0,0,.34)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = yb - 0.012; shadow.renderOrder = -10; gTilt.add(shadow);
+  const glow = new T.Mesh(new T.PlaneGeometry(3.4, 3.4), new T.MeshBasicMaterial({ map: radial([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = yb - 0.008; glow.renderOrder = -9; gTilt.add(glow);
+
+  /* fine dust stream, landing sparks, celebration burst */
+  const sprite = radial([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]);
+  function points(n, size) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    const p = new T.Points(g, new T.PointsMaterial({ size, map: sprite, vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    p.frustumCulled = false; return p;
+  }
+  const ND = 90, NF = 380;
+  const dust = points(ND, 0.046); dust.renderOrder = 3; gYaw.add(dust);
+  const fx = points(NF, 0.085); fx.renderOrder = 8; gTilt.add(fx);
+  const dPh = new Float32Array(ND), dSp = new Float32Array(ND), dAn = new Float32Array(ND);
+  for (let i = 0; i < ND; i++) { dPh[i] = Math.random(); dSp[i] = 0.9 + Math.random() * 0.6; dAn[i] = Math.random() * 6.283; }
+  const fV = new Float32Array(NF * 3), fL = new Float32Array(NF), fM = new Float32Array(NF), fC = new Float32Array(NF * 3);
+  let fNext = 0;
+  function emit(x, y, z, vx, vy, vz, life, r, g, b) {
+    const i = fNext; fNext = (fNext + 1) % NF;
+    const p = fx.geometry.attributes.position.array;
+    p[i * 3] = x; p[i * 3 + 1] = y; p[i * 3 + 2] = z; fV[i * 3] = vx; fV[i * 3 + 1] = vy; fV[i * 3 + 2] = vz;
+    fL[i] = life; fM[i] = life; fC[i * 3] = r; fC[i * 3 + 1] = g; fC[i * 3 + 2] = b;
+  }
+
+  /* ---------- animation state ---------- */
+  const st = {
+    kind: 'focus', N: 750, L: 0, Lf: 0, landed: 0,
+    top: 0, topT: 0, topR: 60, bot: 0, botT: 0, botR: 60, ceil: 0, ceilT: 0, ceilR: 60,
+    yaw: 0.5, yawV: 0, wob: 0, wobV: 0, pulse: 0, flash: 0, stream: 0, pour: 0,
+    flip: null, wk: 1, wFrom: 'focus', onLand: null
+  };
+  const flights = [];
+  const aim = (k, v, dur) => { st[k + 'T'] = v; st[k + 'R'] = Math.max(60, Math.abs(v - st[k]) / Math.max(0.01, dur)); };
+  const step = (k, dt) => { const t = st[k + 'T']; if (st[k] !== t) { const m = st[k + 'R'] * dt; st[k] = Math.abs(t - st[k]) <= m ? t : st[k] + Math.sign(t - st[k]) * m; } };
+
+  function world(kind, instant) {
+    if (kind === st.kind && !instant) return;
+    st.wFrom = st.kind; st.kind = kind; st.wk = instant ? 1 : 0;
+    paint(kind); scene.environment = ENV[kind];
+    const w = WORLD[kind];
+    beadMat.metalness = w.metal; beadMat.roughness = w.rough; beadMat.envMapIntensity = w.env;
+    glow.material.color.set(w.glow); key.intensity = w.key; hemi.intensity = w.hemi; hemi.groundColor.setRGB(w.field[0], w.field[1], w.field[2]); rimMat.uniforms.uCol.value.set(w.rim[0], w.rim[1], w.rim[2]);
+  }
+  function applyWorld() {
+    const a = WORLD[st.wFrom], b = WORLD[st.kind], k = st.wk * st.wk * (3 - 2 * st.wk);
+    bgU.uInner.value.set(lerp(a.inner[0], b.inner[0], k), lerp(a.inner[1], b.inner[1], k), lerp(a.inner[2], b.inner[2], k));
+    bgU.uField.value.set(lerp(a.field[0], b.field[0], k), lerp(a.field[1], b.field[1], k), lerp(a.field[2], b.field[2], k));
+    bgU.uDeep.value.set(lerp(a.deep[0], b.deep[0], k), lerp(a.deep[1], b.deep[1], k), lerp(a.deep[2], b.deep[2], k));
+  }
+
+  function launch(m) {
+    const from = topS[clamp(st.N - m - 1, 0, MAXN - 1)], to = botS[clamp(m, 0, MAXN - 1)];
+    const h = Math.max(0.05, -to[1]), g = 7, v0 = 0.25;
+    flights.push({ m, t: 0, from, to, tf: (-v0 + Math.sqrt(v0 * v0 + 2 * g * h)) / g, g, v0 });
+    if (flights.length > 22) flights.shift();
+  }
+  function landed(f) {
+    st.landed = Math.max(st.landed, f.m + 1);
+    const w = WORLD[st.kind].dust;
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, s = 0.25 + Math.random() * 0.35; emit(f.to[0], f.to[1] + RB, f.to[2], Math.cos(a) * s, 0.35 + Math.random() * 0.4, Math.sin(a) * s, 0.32, w[0], w[1], w[2]); }
+    if (st.onLand) st.onLand();
+  }
+
+  const api = {
+    ok: true,
+    setOnLand(fn) { st.onLand = fn; },
+    world,
+    /* idle: n beads wait in the top chamber */
+    idle(n, dur) { st.N = n; st.L = st.Lf = st.landed = 0; flights.length = 0; aim('top', n, dur == null ? 0.3 : dur); aim('bot', 0, dur == null ? 0.3 : dur); aim('ceil', 0, 0.2); },
+    setN(n) { st.N = n; },
+    /* place the sand for a timer that is already under way, without animating */
+    jump(n, dropped) { st.N = n; st.L = st.Lf = st.landed = clamp(dropped, 0, n); flights.length = 0; st.top = st.topT = n - st.L; st.bot = st.botT = st.L; st.ceil = st.ceilT = 0; },
+    /* the block is over: what was earned lies below, the rest leaves the top */
+    finish(dropped) { flights.length = 0; st.L = st.Lf = st.landed = clamp(dropped, 0, st.N); aim('top', 0, 0.4); aim('bot', st.landed, 0.4); },
+    burst() {
+      st.pulse = 1; st.flash = 1; if (!RM) st.yawV += 8.5;
+      const w = WORLD[st.kind].dust, n = RM ? 60 : 300;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283, up = 1.6 + Math.random() * 3.2, s = 0.3 + Math.random() * 1.5, wh = Math.random() < 0.22;
+        emit((Math.random() - 0.5) * 0.5, -0.9 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5, Math.cos(a) * s, up, Math.sin(a) * s * 0.6, 1.1 + Math.random() * 1.1, wh ? 1 : w[0], wh ? 0.94 : w[1], wh ? 0.8 : w[2]);
+      }
+    },
+    wobble() { st.wobV += (Math.random() < 0.5 ? -1 : 1) * 1.5; const w = WORLD[st.kind].dust; for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283; emit(Math.cos(a) * 0.6, 0.5 + Math.random() * 0.4, Math.sin(a) * 0.6, Math.cos(a) * 0.5, 0.5, Math.sin(a) * 0.5, 0.4, w[0], w[1], w[2]); } },
+    /* turn the glass over; what lay on the floor pours back down as the next block's sand */
+    flipTo(kind, n, cb) {
+      if (RM) { world(kind); api.idle(n, 0.4); setTimeout(cb, 420); return; }
+      st.L = st.Lf = st.landed = 0; flights.length = 0; aim('top', 0, 0.15);
+      st.flip = { t: 0, stage: 0, kind, n, cb };
+    },
+    spin(dx, dt) { st.yaw += dx * 0.009; st.yawV = lerp(st.yawV, dx * 0.009 / Math.max(dt, 0.008), 0.5); },
+    fit() {
+      const W = window.innerWidth, Hh = window.innerHeight;
+      renderer.setSize(W, Hh, false);
+      const r = stageEl.getBoundingClientRect(), tanH = Math.tan(13 * Math.PI / 180);
+      const sh = Math.max(140, r.height), sw = Math.max(140, r.width);
+      const d = Math.max(3.02 * Hh / (0.98 * sh * 2 * tanH), 1.9 * Hh / (0.94 * sw * 2 * tanH));
+      const visH = 2 * d * tanH, cy = r.top + r.height / 2, cx = r.left + r.width / 2;
+      const off = ((Hh / 2 - cy) / Hh) * visH, offX = ((W / 2 - cx) / W) * visH * (W / Hh);
+      camera.aspect = W / Hh; camera.position.set(offX, -off, d); camera.lookAt(offX, -off, 0); camera.updateProjectionMatrix();
+      bgU.uCenter.value.set(cx / W, 1 - cy / Hh); bgU.uAspect.value = W / Hh;
+    },
+    /* per frame: running is {el, unit} while the clock runs, null otherwise */
+    update(dt, running) {
+      /* sand bookkeeping */
+      if (running && !st.flip) {
+        const Dx = clamp(Math.floor(running.el / running.unit + 1e-6), 0, st.N);
+        if (Dx - st.L > 3) {
+          st.Lf = Math.max(st.Lf, st.L); st.Lf = Math.min(Dx, st.Lf + Math.max(40, (Dx - st.Lf) / 0.5) * dt);
+          const nl = Math.floor(st.Lf); if (nl > st.L) { st.L = nl; st.landed = nl; flights.length = 0; }
+          st.pour = 1;
+        } else { while (st.L < Dx) { launch(st.L); st.L++; } st.Lf = st.L; }
+        aim('top', st.N - st.L, 0.05); aim('bot', st.landed, 0.05);
+      }
+      st.pour = Math.max(0, st.pour - dt * 1.5);
+      step('top', dt); step('bot', dt); step('ceil', dt);
+      mTop.count = Math.round(st.top); mBot.count = Math.round(st.bot); mCeil.count = Math.round(st.ceil);
+
+      /* beads in flight */
+      let nf = 0;
+      for (let i = flights.length - 1; i >= 0; i--) {
+        const f = flights[i]; f.t += dt;
+        let x, y, z, s = 1;
+        if (f.t < 0.2) { const u = f.t / 0.2; x = f.from[0] * (1 - u * 0.5); y = f.from[1] - u * 0.07; z = f.from[2] * (1 - u * 0.5); s = 1 - u; }
+        else if (f.t < 0.2 + f.tf) { const t = f.t - 0.2, u = t / f.tf, e = Math.pow(u, 1.6); x = f.to[0] * e; z = f.to[2] * e; y = 0.02 - f.v0 * t - 0.5 * f.g * t * t; if (y < f.to[1]) y = f.to[1]; s = Math.min(1, t / 0.07); }
+        else if (f.t < 0.2 + f.tf + 0.18) { const u = (f.t - 0.2 - f.tf) / 0.18; x = f.to[0]; z = f.to[2]; y = f.to[1] + 0.05 * Math.sin(Math.PI * u) * (1 - u); if (!f.hit) { f.hit = true; } }
+        else { landed(f); flights.splice(i, 1); continue; }
+        if (nf < 24) { M4.makeScale(s, s, s); M4.setPosition(x, y, z); mFly.setMatrixAt(nf++, M4); }
+      }
+      mFly.count = nf; if (nf) mFly.instanceMatrix.needsUpdate = true;
+
+      /* dust stream */
+      st.stream = lerp(st.stream, running ? 1 : 0, 1 - Math.exp(-dt * 5));
+      {
+        const p = dust.geometry.attributes.position.array, c = dust.geometry.attributes.color.array, w = WORLD[st.kind].dust;
+        const peak = botS[clamp(st.landed, 0, MAXN - 1)][1] + RB, fall = Math.max(0.1, 0.02 - peak), gain = st.stream * (0.8 + st.pour * 0.6);
+        for (let i = 0; i < ND; i++) {
+          dPh[i] += dt * dSp[i] * (1.1 + st.pour); if (dPh[i] > 1) { dPh[i] -= 1; dAn[i] = Math.random() * 6.283; }
+          const u = dPh[i], rr = 0.012 + u * 0.03;
+          p[i * 3] = Math.cos(dAn[i]) * rr; p[i * 3 + 1] = 0.02 - fall * u * u; p[i * 3 + 2] = Math.sin(dAn[i]) * rr;
+          const b = gain * Math.min(1, u * 8) * (1 - u * 0.35);
+          c[i * 3] = w[0] * b; c[i * 3 + 1] = w[1] * b; c[i * 3 + 2] = w[2] * b;
+        }
+        dust.geometry.attributes.position.needsUpdate = true; dust.geometry.attributes.color.needsUpdate = true;
+      }
+      /* sparks and burst */
+      {
+        const p = fx.geometry.attributes.position.array, c = fx.geometry.attributes.color.array;
+        for (let i = 0; i < NF; i++) {
+          if (fL[i] <= 0) { c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = 0; continue; }
+          fL[i] -= dt; fV[i * 3 + 1] -= 3.4 * dt;
+          const dmp = Math.exp(-dt * 1.2); fV[i * 3] *= dmp; fV[i * 3 + 2] *= dmp;
+          p[i * 3] += fV[i * 3] * dt; p[i * 3 + 1] += fV[i * 3 + 1] * dt; p[i * 3 + 2] += fV[i * 3 + 2] * dt;
+          const k = Math.max(0, fL[i] / fM[i]), b = k * k * (0.7 + 0.3 * Math.sin(fL[i] * 40 + i));
+          c[i * 3] = fC[i * 3] * b; c[i * 3 + 1] = fC[i * 3 + 1] * b; c[i * 3 + 2] = fC[i * 3 + 2] * b;
+        }
+        fx.geometry.attributes.position.needsUpdate = true; fx.geometry.attributes.color.needsUpdate = true;
+      }
+
+      /* flip */
+      if (st.flip) {
+        const f = st.flip; f.t += dt;
+        if (f.stage === 0) {
+          const u = clamp(f.t / 0.95, 0, 1), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+          gFlip.rotation.z = e * Math.PI;
+          if (u >= 1) {
+            gFlip.rotation.z = 0; st.yaw = -st.yaw; st.yawV = -st.yawV;
+            st.ceil = st.bot; st.bot = st.botT = 0; mBot.count = 0;
+            world(f.kind); st.N = f.n;
+            aim('ceil', 0, 0.75); aim('top', f.n, 0.75);
+            f.stage = 1; f.t = 0; st.wobV += 0.9;
+          }
+        } else if (f.t > 0.85) { st.flip = null; if (f.cb) f.cb(); }
+      }
+
+      /* motion of the whole glass */
+      st.yawV *= Math.exp(-dt * 2.1); st.yaw += (st.yawV + (RM ? 0 : 0.13)) * dt;
+      st.wobV += (-150 * st.wob - 9 * st.wobV) * dt; st.wob += st.wobV * dt;
+      st.pulse = Math.max(0, st.pulse - dt * 1.6); st.flash = Math.max(0, st.flash - dt * 0.9);
+      const sc = 1 + 0.06 * Math.sin(st.pulse * Math.PI) * st.pulse;
+      gYaw.rotation.y = st.yaw; gTilt.rotation.z = st.wob * 0.1; gTilt.scale.setScalar(sc);
+      if (st.wk < 1) st.wk = Math.min(1, st.wk + dt / 0.8);
+      applyWorld(); bgU.uFlash.value = st.flash * st.flash;
+      glow.material.opacity = 0.05 + 0.3 * Math.min(1, st.bot / 900) + 0.35 * st.flash;
+      renderer.render(scene, camera);
+    },
+    get busy() { return !!st.flip; }
+  };
+  world('focus', true);
+  return api;
+}
+
+/* ================= UI ================= */
+const body = document.body, nameEl = $('#name'), tl = $('#tl'), tr = $('#tr');
+let scene = null;
+let clockTxt = '';
+function setClock(txt) {
+  if (txt === clockTxt) return;
+  clockTxt = txt;
+  const long = txt.length > 5 ? '1' : '0';
+  if (body.dataset.long !== long) body.dataset.long = long;
+  /* the colon stays put: minutes grow to its left, seconds to its right */
+  const k = txt.lastIndexOf(':'), l = txt.slice(0, k), r = txt.slice(k + 1);
+  if (tl.textContent !== l) tl.textContent = l;
+  if (tr.textContent !== r) tr.textContent = r;
+}
+const elapsed = () => Math.max(0, S.acc + (S.phase === 'running' ? (now() - S.since) / 1000 : 0));
+const totals = () => { let f = 0, r = 0; for (const b of D.blocks) (b.kind === 'rest' ? (r += b.actual) : (f += b.actual)); return { f, r, all: f + r }; };
+
+function render() {
+  body.dataset.kind = S.kind; body.dataset.phase = S.phase; body.dataset.sound = S.sound ? 'on' : 'off';
+  if (document.activeElement !== nameEl && nameEl.textContent !== S.name) nameEl.textContent = S.name;
+  setClock(fmtClock(S.phase === 'idle' || S.phase === 'done' ? S.planned : S.planned - elapsed()));
+  $('#chipTxt').textContent = fmtDur(totals().all);
+  const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = S.kind === 'rest' ? '#1a4a30' : '#16257d';
+}
+
+function rowEl(b, done) {
+  const li = document.createElement('li');
+  const main = document.createElement(done ? 'div' : 'label'); main.className = 'rowmain';
+  if (!done) { main.dataset.act = 'load'; main.dataset.id = b.id; main.setAttribute('role', 'button'); main.tabIndex = 0; main.appendChild(hxInput()); }
+  const bead = document.createElement('i'); bead.className = 'bead' + (b.kind === 'rest' ? ' rest' : '') + (done ? '' : ' open');
+  const nm = document.createElement('span'); nm.className = 'rname'; nm.textContent = b.name;
+  const mn = document.createElement('span'); mn.className = 'rmin';
+  const pm = Math.round(b.planned / 60);
+  if (done) { const am = Math.max(1, Math.round(b.actual / 60)); mn.textContent = am !== pm ? am + ' / ' + pm + ' min' : am + ' min'; }
+  else mn.textContent = pm + ' min';
+  main.append(bead, nm, mn);
+  const x = document.createElement('label'); x.className = 'x'; x.dataset.act = done ? 'del-done' : 'del-next'; x.dataset.id = b.id; x.setAttribute('role', 'button'); x.tabIndex = 0; x.setAttribute('aria-label', 'Remove');
+  x.appendChild(hxInput());
+  x.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>');
+  li.append(main, x);
+  return li;
+}
+function hxInput() { const i = document.createElement('input'); i.type = 'checkbox'; i.className = 'hx'; i.setAttribute('switch', ''); i.tabIndex = -1; i.setAttribute('aria-hidden', 'true'); return i; }
+function renderSheet() {
+  const t = totals();
+  $('#sumTotal').textContent = fmtDur(t.all);
+  $('#sumSplit').textContent = 'Focus ' + fmtDur(t.f) + ' / Rest ' + fmtDur(t.r);
+  const ln = $('#listNext'), ld = $('#listDone');
+  ln.textContent = ''; ld.textContent = '';
+  D.next.forEach(b => ln.appendChild(rowEl(b, false)));
+  D.blocks.slice().reverse().forEach(b => ld.appendChild(rowEl(b, true)));
+  $('#hDone').hidden = !D.blocks.length;
+  $('#addMin').textContent = LADDER[add.idx] + ' min';
+  $('#addForm').dataset.kind = add.kind;
+}
+function openSheet(on) {
+  sheetOpen = on; body.dataset.sheet = on ? 'open' : 'closed';
+  $('#sheet').setAttribute('aria-hidden', on ? 'false' : 'true');
+  if (on) renderSheet(); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  sfx.sheet(on);
+}
+
+/* ================= timer ================= */
+let wl = null;
+async function wake(on) {
+  try {
+    if (on) { if (!wl && navigator.wakeLock && document.visibilityState === 'visible') { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } }
+    else if (wl) { const w = wl; wl = null; await w.release(); }
+  } catch (e) { wl = null; }
+}
+const ladderIdx = sec => { const m = sec / 60; let best = 0; for (let i = 0; i < LADDER.length; i++) if (Math.abs(LADDER[i] - m) < Math.abs(LADDER[best] - m)) best = i; return best; };
+
+function start() {
+  if (S.phase !== 'idle' || busy) return;
+  S.phase = 'running'; S.acc = 0; S.since = now(); S.startedAt = S.since; S.plan0 = S.planned;
+  if (S.kind === 'focus') { S.lastFocus = Math.round(S.planned / 60); S.focusName = S.name; } else S.lastRest = Math.round(S.planned / 60);
+  lastSec = -1; save('S'); render(); sfx.start(); vib(18); wake(true);
+  if (scene) scene.setN(beadsFor(S.planned));
+}
+function pause() { if (S.phase !== 'running') return; S.acc = elapsed(); S.phase = 'paused'; save('S'); render(); sfx.pause(); vib(12); wake(false); }
+function resume() { if (S.phase !== 'paused') return; S.since = now(); S.phase = 'running'; save('S'); render(); sfx.resume(); vib(18); wake(true); }
+function stepPlan(dir) {
+  if (busy) return;
+  if (S.phase === 'idle') {
+    const i = clamp(ladderIdx(S.planned) + dir, 0, LADDER.length - 1);
+    if (LADDER[i] * 60 === S.planned) { sfx.tap(); return; }
+    S.planned = LADDER[i] * 60; save('S'); render(); sfx.step(i); vib(10);
+    if (scene) scene.idle(beadsFor(S.planned), 0.28);
+  }
+}
+function extend() {
+  if ((S.phase !== 'running' && S.phase !== 'paused') || S.planned >= 10800) { sfx.tap(); return; }
+  S.planned = Math.min(10800, S.planned + 300); save('S'); render(); sfx.step(ladderIdx(S.planned)); vib(10);
+  if (scene) scene.setN(beadsFor(S.planned));
+}
+function setKind(kind) {
+  if (S.phase !== 'idle' || busy || S.kind === kind) { sfx.tap(); return; }
+  S.kind = kind; S.planId = null;
+  S.name = kind === 'rest' ? 'Rest' : S.focusName; S.planned = (kind === 'rest' ? S.lastRest : S.lastFocus) * 60;
+  save('S'); render(); sfx.step(kind === 'rest' ? 2 : 5); vib(10);
+  if (scene) { scene.world(kind); scene.idle(beadsFor(S.planned), 0.4); }
+}
+function finish(early) {
+  if (S.phase !== 'running' && S.phase !== 'paused') return;
+  const el = Math.min(elapsed(), S.planned);
+  wake(false);
+  if (early && el < 30) {            /* a false start: put the sand back, record nothing */
+    S.phase = 'idle'; S.acc = 0; S.planned = S.plan0; save('S'); render(); sfx.pause();
+    if (scene) scene.idle(beadsFor(S.planned), 0.45);
+    return;
+  }
+  const end = early || S.phase === 'paused' ? now() : S.since + (S.planned - S.acc) * 1000;
+  const prev = totals().all;
+  lastBlock = { id: uid(), kind: S.kind, name: S.name, planned: S.plan0, actual: Math.round(el), start: S.startedAt, end };
+  checkDay();
+  D.blocks.push(lastBlock);
+  if (S.planId) D.next = D.next.filter(b => b.id !== S.planId);
+  S.planId = null; S.phase = 'done'; S.acc = 0; S.planned = S.plan0;
+  save(); celebrate(lastBlock, checkDayPrev(prev));
+}
+const checkDayPrev = prev => Math.min(prev, totals().all);
+function choices(block) {
+  const nx = D.next[0];
+  const rest = { label: 'Rest', min: S.lastRest, kind: 'rest', name: 'Rest', planned: S.lastRest * 60, planId: null };
+  const focus = nx ? { label: nx.name, min: Math.round(nx.planned / 60), kind: nx.kind, name: nx.name, planned: nx.planned, planId: nx.id }
+                   : { label: S.focusName || 'Focus', min: S.lastFocus, kind: 'focus', name: S.focusName || 'Focus', planned: S.lastFocus * 60, planId: null };
+  return block.kind === 'focus' ? { primary: rest, second: focus } : { primary: focus, second: rest };
+}
+let pick2 = null;
+function celebrate(block, prevTotal) {
+  pick2 = choices(block);
+  for (const [id, c] of [['#goPrimary', pick2.primary], ['#goSecond', pick2.second]]) { $(id + ' .lbl').textContent = c.label; $(id + ' .mins').textContent = c.min + ' min'; }
+  $('#earned').textContent = fmtDur(block.actual);
+  render();
+  const to = totals().all, tEl = $('#todayTotal'), t0 = performance.now();
+  (function tick() { const u = clamp((performance.now() - t0 - 350) / 900, 0, 1), e = 1 - Math.pow(1 - u, 3); tEl.textContent = fmtDur(lerp(prevTotal, to, e)); if (u < 1 && S.phase === 'done') requestAnimationFrame(tick); else tEl.textContent = fmtDur(to); })();
+  if (scene) { const n = beadsFor(block.planned); scene.finish(block.actual >= block.planned ? MAXN : Math.floor(block.actual / (block.planned / n))); scene.burst(); }
+  sfx.done(); vib([40, 70, 40, 70, 140]); scriptTicks(3, 110);
+}
+function nextUp(c, auto) {
+  if (busy) return;
+  S.kind = c.kind; S.name = c.name; if (c.kind === 'focus') S.focusName = c.name;
+  S.planned = c.planned; S.planId = c.planId || null; S.phase = 'idle'; S.acc = 0;
+  busy = true; save('S'); render(); sfx.flip();
+  /* the clock must not wait on the animation: it starts when the turn ends or after 2.6 s, whichever is first */
+  let ran = false;
+  const after = () => { if (ran) return; ran = true; busy = false; if (auto) start(); };
+  if (scene) { scene.flipTo(S.kind, beadsFor(S.planned), after); setTimeout(after, 2600); } else after();
+}
+function loadPlan(id) {
+  const b = D.next.find(x => x.id === id); if (!b) return;
+  if (S.phase === 'running' || S.phase === 'paused' || busy) { sfx.tap(); return; }
+  const c = { kind: b.kind, name: b.name, planned: b.planned, planId: b.id };
+  openSheet(false);
+  if (S.phase === 'done') { nextUp(c, false); return; }
+  S.kind = c.kind; S.name = c.name; if (c.kind === 'focus') S.focusName = c.name; S.planned = c.planned; S.planId = c.planId;
+  save('S'); render(); sfx.step(ladderIdx(S.planned));
+  if (scene) { scene.world(S.kind); scene.idle(beadsFor(S.planned), 0.4); }
+}
+
+/* ================= actions ================= */
+const ACT = {
+  start, pause, resume,
+  done: () => finish(true),
+  minus: () => stepPlan(-1), plus: () => stepPlan(1), extend,
+  'kind-focus': () => setKind('focus'), 'kind-rest': () => setKind('rest'),
+  sound: () => { S.sound = !S.sound; save('S'); render(); if (S.sound) { sfx.unlock(); sfx.step(4); } },
+  'sheet-open': () => openSheet(true), 'sheet-close': () => openSheet(false),
+  glass: () => { if (scene) scene.wobble(); sfx.glass(); vib(8); },
+  'go-primary': () => { if (pick2) nextUp(pick2.primary, true); },
+  'go-second': () => { if (pick2) nextUp(pick2.second, true); },
+  'go-close': () => {
+    const nx = D.next[0];
+    nextUp(nx ? { kind: nx.kind, name: nx.name, planned: nx.planned, planId: nx.id } : { kind: 'focus', name: S.focusName || 'Focus', planned: S.lastFocus * 60, planId: null }, false);
+  },
+  'add-focus': () => { if (add.kind !== 'focus') { add.kind = 'focus'; add.idx = 7; renderSheet(); } sfx.step(5); },
+  'add-rest': () => { if (add.kind !== 'rest') { add.kind = 'rest'; add.idx = 3; renderSheet(); } sfx.step(2); },
+  'add-minus': () => { add.idx = clamp(add.idx - 1, 0, LADDER.length - 1); renderSheet(); sfx.step(add.idx); },
+  'add-plus': () => { add.idx = clamp(add.idx + 1, 0, LADDER.length - 1); renderSheet(); sfx.step(add.idx); },
+  add: () => {
+    const inp = $('#addName'), nm = inp.value.trim().slice(0, 40) || (add.kind === 'rest' ? 'Rest' : 'Focus');
+    checkDay();
+    D.next.push({ id: uid(), kind: add.kind, name: nm, planned: LADDER[add.idx] * 60 });
+    inp.value = ''; save('D'); renderSheet(); sfx.count(D.next.length % 10);
+  },
+  'del-next': el => { D.next = D.next.filter(b => b.id !== el.dataset.id); if (S.planId === el.dataset.id) S.planId = null; save(); renderSheet(); sfx.tap(); },
+  'del-done': el => { D.blocks = D.blocks.filter(b => b.id !== el.dataset.id); save('D'); renderSheet(); render(); sfx.tap(); },
+  load: el => loadPlan(el.dataset.id)
+};
+const QUIET = { glass: 1, sound: 1, minus: 1, plus: 1, extend: 1, 'add-focus': 1, 'add-rest': 1, 'kind-focus': 1, 'kind-rest': 1, start: 1, pause: 1, resume: 1, done: 1, 'sheet-open': 1, 'sheet-close': 1, 'add-minus': 1, 'add-plus': 1, add: 1, 'del-next': 1, 'del-done': 1, load: 1, 'go-primary': 1, 'go-second': 1, 'go-close': 1 };
+
+let dragMoved = false;
+document.addEventListener('pointerdown', () => { sfx.unlock(); lastTouch = performance.now(); }, true);
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t instanceof HTMLInputElement && (t.classList.contains('hx') || t.parentElement === hxScript)) return;   /* the click a label forwards to its switch */
+  const el = t.closest ? t.closest('[data-act]') : null;
+  if (!el) return;
+  const act = el.dataset.act;
+  if (act === 'glass' && dragMoved) { e.preventDefault(); dragMoved = false; return; }
+  sfx.unlock(); lastTouch = performance.now();
+  if (!QUIET[act]) sfx.tap();
+  if (el.classList.contains('btn')) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 130); }
+  /* state changes wait one task so the tapped label is still in place while Safari plays its tick */
+  setTimeout(() => { const fn = ACT[act]; if (fn) fn(el); }, 0);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('label[data-act]')) { e.preventDefault(); e.target.click(); }
+});
+
+/* task name */
+nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); } });
+let nameTimer = 0;
+nameEl.addEventListener('input', () => {
+  let v = nameEl.textContent.replace(/\s+/g, ' ');
+  if (v.length > 40) { v = v.slice(0, 40); nameEl.textContent = v; const r = document.createRange(); r.selectNodeContents(nameEl); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  S.name = v.trim() || (S.kind === 'rest' ? 'Rest' : 'Focus'); if (S.kind === 'focus') S.focusName = S.name;
+  clearTimeout(nameTimer); nameTimer = setTimeout(() => save('S'), 600);
+});
+nameEl.addEventListener('blur', () => { nameEl.textContent = S.name; nameEl.scrollLeft = 0; clearTimeout(nameTimer); save('S'); });
+$('#addForm').addEventListener('submit', e => { e.preventDefault(); ACT.add(); });
+
+/* turning the glass with a finger */
+{
+  const stage = $('#stage'); let drag = null;
+  stage.addEventListener('pointerdown', e => { drag = { x: e.clientX, x0: e.clientX, t: performance.now() }; dragMoved = false; try { stage.setPointerCapture(e.pointerId); } catch (_) {} });
+  stage.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const t = performance.now(), dx = e.clientX - drag.x;
+    if (Math.abs(e.clientX - drag.x0) > 8) dragMoved = true;
+    if (dragMoved && scene) scene.spin(dx, (t - drag.t) / 1000);
+    drag.x = e.clientX; drag.t = t; lastTouch = t;
+  });
+  const end = () => { drag = null; };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', () => { drag = null; dragMoved = false; });
+}
+
+/* ================= loop ================= */
+let lastTs = 0, lastSec = -1, skip = false;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)); lastTs = ts;
+  let running = null;
+  if (S.phase === 'running') {
+    const el = elapsed();
+    if (el >= S.planned) { finish(false); }
+    else {
+      const rem = S.planned - el; setClock(fmtClock(rem));
+      const sec = Math.ceil(rem);
+      if (sec !== lastSec) { if (lastSec !== -1 && sec <= 10 && sec >= 1) sfx.count(10 - sec); lastSec = sec; }
+      running = { el, unit: S.planned / beadsFor(S.planned) };
+    }
+  }
+  if (!scene) return;
+  /* halve the frame rate when nobody is touching and nothing special is moving */
+  const calm = performance.now() - lastTouch > 6000 && !scene.busy && S.phase !== 'done';
+  skip = calm ? !skip : false;
+  if (skip) return;
+  scene.update(calm ? Math.min(0.1, dt * 2) : dt, running);
+}
+
+function placeSand() {
+  if (!scene) return;
+  scene.world(S.kind, true);
+  const n = beadsFor(S.planned);
+  if (S.phase === 'running' || S.phase === 'paused') scene.jump(n, Math.floor(Math.min(elapsed(), S.planned) / (S.planned / n)));
+  else scene.jump(n, 0);
+}
+function boot(again) {
+  checkDay();
+  if (S.phase === 'done') S.phase = 'idle';
+  render(); placeSand();
+  if (sheetOpen) renderSheet();
+  if (S.phase === 'running') wake(true);
+  if (!again) requestAnimationFrame(t => { lastTs = t; requestAnimationFrame(frame); });
+}
+
+loadLocal();
+scene = makeScene($('#gl'), $('#stage'));
+if (scene) {
+  $('#bg').style.opacity = '0';
+  scene.setOnLand(() => { if (S.phase === 'running' && (performance.now() - lastTouch < 7000)) sfx.tink(0.8); });
+  scene.fit();
+  window.addEventListener('resize', () => scene.fit());
+  if (window.ResizeObserver) new ResizeObserver(() => scene.fit()).observe($('#stage'));
+} else { $('#gl').style.display = 'none'; }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { saveLocal(); return; }
+  if (checkDay()) { save('D'); render(); }
+  if (S.phase === 'running') wake(true);
+  lastTouch = performance.now();
+});
+window.addEventListener('pagehide', saveLocal);
+
+boot(false);
+cloudInit();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
