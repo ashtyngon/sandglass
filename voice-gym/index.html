@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Gym</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Voice Gym">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Voice Gym 7. One typeface: the system font (San Francisco on Apple devices). Black, white and one bright colour that changes every day. */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --bg: #fff; --ink: #000; --ink2: #6b6b70; --fill: #f2f2f5; --fill2: #f2f2f5; --line: #e3e3e8; --soft: #8e8e93;
+  --btn: #000; --btnink: #fff; --seg: #fff; --sheet: #fff; --advfill: rgba(255, 255, 255, .34); --faint: #b4b4ba;
+  --day: #FFD60A; --focus: #0a60ff; --pad: 20px; --col: 520px; --advt: 4s;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #000; --ink: #fff; --ink2: #a1a1a6; --fill: #1c1c1e; --fill2: #2c2c2e; --line: #38383a; --soft: #636366;
+    --btn: #fff; --btnink: #000; --seg: #636366; --sheet: #1c1c1e; --advfill: rgba(0, 0, 0, .26); --faint: #48484a; --focus: #6aa9ff; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+body.noscroll { overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+h1, h2, h3, p, ol, ul, blockquote { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+svg { display: block; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+#main { flex: 1; }
+#main.enter { animation: fadein .16s ease-out; }
+@keyframes fadein { from { opacity: 0; } }
+
+/* round icon button */
+.icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.icon svg { width: 24px; height: 24px; }
+.icon.fillb { width: 60px; height: 60px; background: var(--fill); }
+.icon.fillb svg { width: 26px; height: 26px; }
+
+/* the main button */
+.go { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 60px; border-radius: 30px; background: var(--btn); color: var(--btnink); font-weight: 700; font-size: 20px; transition: transform .08s; }
+.go:active { transform: scale(.98); }
+.go svg { width: 22px; height: 22px; position: relative; }
+.go span { position: relative; }
+.go.quiet { background: var(--fill); color: var(--ink); }
+.go .fill { position: absolute; inset: 0; background: var(--advfill); transform: scaleX(0); transform-origin: left center; }
+.go.adv .fill { transform: scaleX(1); transition: transform var(--advt) linear; }
+
+/* ---------- today ---------- */
+.block { background: var(--day); color: #000; padding: 4px var(--pad) 20px; }
+.block > * { max-width: var(--col); margin-left: auto; margin-right: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.top .icon { margin-right: -10px; }
+.streak { display: inline-flex; align-items: center; gap: 3px; min-width: 44px; font-weight: 800; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.streak svg { width: 24px; height: 24px; }
+.week { display: flex; gap: 9px; }
+.week li { display: grid; justify-items: center; gap: 5px; width: 18px; font-size: 12px; line-height: 1; font-weight: 600; }
+.week i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #000; }
+.week .on i { background: #000; }
+.week .now span { font-weight: 800; }
+.week .now i { width: 16px; height: 16px; margin: -2px 0; }
+.word { font-size: clamp(52px, 18vw, 88px); line-height: .95; font-weight: 800; margin-top: 10px; margin-bottom: 18px; overflow-wrap: anywhere; }
+.disc { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; }
+.disc[hidden] { display: none; }
+.disc svg { width: 36px; height: 36px; }
+.lens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px; border-radius: 16px; background: rgba(0, 0, 0, .13); }
+.lens button { height: 44px; border-radius: 12px; font-size: 16px; font-weight: 700; color: #000; font-variant-numeric: tabular-nums; }
+.lens button[aria-pressed="true"] { background: #000; color: #fff; }
+/* the workout, block by block */
+.plan { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 2px var(--pad) 8px; }
+.plan h2 { margin: 22px 0 2px; font-size: 13px; line-height: 1.2; font-weight: 700; color: var(--ink2); }
+.xrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; border-bottom: 1px solid var(--line); text-align: left; }
+.xrow .mk { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--soft); display: grid; place-items: center; }
+.xrow .mk svg { width: 16px; height: 16px; }
+.xrow.done .mk { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.xrow b { flex: 1; min-width: 0; font-size: 20px; line-height: 1.2; font-weight: 700; }
+.xrow .d { flex: none; font-size: 15px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.grid.one { grid-template-columns: minmax(0, 240px); margin-top: 10px; }
+.startbar { position: sticky; bottom: calc(59px + env(safe-area-inset-bottom)); z-index: 4; padding: 10px var(--pad) 12px; background: var(--bg); }
+.startbar .go { max-width: var(--col); margin: 0 auto; }
+
+/* ---------- tabs ---------- */
+#tabs { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+#tabs button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; font-size: 12px; line-height: 1; font-weight: 600; color: var(--ink2); }
+#tabs button[aria-current] { color: var(--ink); }
+#tabs svg { width: 26px; height: 26px; }
+body[data-view="session"] #tabs, body[data-view="finish"] #tabs, body[data-view="player"] #tabs, body[data-view="check"] #tabs { display: none; }
+
+/* ---------- one step ---------- */
+/* A step fills the window exactly: bar on top, button at the bottom, and only the middle can scroll. */
+.sess { height: 100vh; height: 100dvh; display: flex; flex-direction: column; max-width: 1000px; margin: 0 auto; padding: 0 var(--pad); }
+body[data-view="session"], body[data-view="player"] { overflow: hidden; }
+.sbar { flex: none; display: flex; align-items: center; gap: 6px; height: 60px; margin: 0 -10px; }
+.sbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 calc(-1 * var(--pad)); padding: 4px var(--pad) 28px; }
+.grow { flex: 1; }
+.segs { flex: 1; display: flex; gap: 4px; }
+.segs li { flex: 1; min-width: 0; }
+.segs button { position: relative; display: block; width: 100%; height: 44px; }
+.segs button::after { content: ""; position: absolute; left: 0; right: 0; top: 20px; height: 4px; border-radius: 2px; background: var(--soft); }
+.segs .done button::after { background: var(--ink); }
+.segs .cur button::after { background: var(--ink); top: 18px; height: 8px; border-radius: 4px; }
+/* The video or exercise card and the title under it share one column, so their left edges line up. */
+.col { width: min(100%, calc((100vh - 290px) * 16 / 9)); width: min(100%, calc((100dvh - 290px) * 16 / 9)); min-width: min(100%, 300px); margin: 0 auto; }
+.col.txt { width: min(100%, 720px); }
+.frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; }
+.frame { display: block; background: #000; }
+.frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.frame.yt { color: #fff; text-decoration: none; }
+.frame.yt b { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 17px; font-weight: 700; }
+.fallback { margin-top: 12px; text-align: center; font-weight: 600; }
+.stitle { font-size: 30px; line-height: 1.12; font-weight: 800; margin-top: 20px; overflow-wrap: anywhere; }
+/* the card that leads an exercise: the word to do now, the repeat, and a level that rises and falls */
+.dcard { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: var(--day); color: #000; text-align: center; container-type: inline-size; }
+/* on an upright phone the card is taller, so the word and the level are big */
+@media (max-aspect-ratio: 3 / 4) { .dcard { aspect-ratio: 1 / 1; } }
+@media (max-aspect-ratio: 3 / 4) and (min-height: 780px) { .dcard { aspect-ratio: 5 / 6; } }
+.dcard .lvl { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0, 0, 0, .15); }
+.dcard .pbar { position: absolute; left: 0; bottom: 0; width: 0; height: 8px; background: #000; }
+.dtop { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; min-height: 30px; padding: 12px 16px 0; font-size: 17px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dtop .pp svg { width: 26px; height: 26px; }
+.dtop [hidden] { display: none; }
+.dmid { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: 44px 5% 24px; }
+.dtxt { font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; font-size: calc(var(--z, 1) * clamp(60px, 24vw, 170px)); font-size: calc(var(--z, 1) * clamp(56px, 27cqw, 230px)); }
+.dtxt.l { font-size: clamp(40px, 13vw, 104px); font-size: clamp(36px, 15cqw, 140px); }
+.dtxt.m { line-height: 1.12; font-size: clamp(24px, 7.4vw, 60px); font-size: clamp(22px, 8.2cqw, 76px); }
+.dtxt.s { line-height: 1.18; font-size: clamp(19px, 5.4vw, 42px); font-size: clamp(18px, 5.8cqw, 52px); }
+.dtxt svg { width: 1em; height: 1em; }
+.dsub { margin-top: .45em; font-size: clamp(15px, 4.4vw, 26px); font-size: clamp(15px, 4.6cqw, 30px); font-weight: 700; }
+.dsub:empty { display: none; }
+.dcard.paused .dmid { opacity: .2; }
+.dcard.hold .dmid { place-content: center start; justify-items: start; padding-left: 7%; }
+.dcard.hold .disc { left: auto; right: 7%; margin: 0; transform: translateY(-50%); width: clamp(64px, 19cqw, 120px); height: clamp(64px, 19cqw, 120px); }
+.dcard.hold .disc svg { width: 46%; height: 46%; }
+.dcard.pr #dbest { padding: 2px 9px; border-radius: 9px; background: #000; color: var(--day); }
+.cue { margin-top: 8px; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.text { margin-top: 22px; }
+.text p { font-size: 21px; line-height: 1.5; }
+.text footer { margin-top: 14px; font-size: 13px; color: var(--ink2); }
+.dock { flex: none; padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); }
+.dockin { display: flex; gap: 12px; max-width: var(--col); margin: 0 auto; }
+.dbg { margin-top: 16px; font-size: 12px; color: var(--ink2); }
+
+/* ---------- done ---------- */
+.fin { position: relative; overflow: hidden; min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 32px var(--pad); background: var(--day); color: #000; text-align: center; }
+.medalbox { position: relative; z-index: 0; }
+.fin > :not(.medalbox) { position: relative; z-index: 1; }
+.medal { position: relative; width: 104px; height: 104px; border-radius: 50%; background: #000; color: var(--day); display: grid; place-items: center; animation: pop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.medal svg { width: 58px; height: 58px; }
+.medal path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw .35s ease-out .3s forwards; }
+.finnum { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 96px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.finnum svg { width: 76px; height: 76px; }
+.finnum b { font-weight: 800; display: inline-block; }
+.finnum b.pop { animation: pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+.fin .pr { font-size: 18px; font-weight: 800; }
+.fin .q { margin-top: 14px; font-size: 20px; font-weight: 800; }
+.feel { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 340px; }
+.feel button { height: 46px; padding: 0 18px; border-radius: 23px; background: #fff; color: #000; font-size: 17px; font-weight: 600; }
+.feel button[aria-pressed="true"] { background: #000; color: #fff; }
+.fin .go { max-width: 360px; margin-top: 10px; background: #000; color: #fff; }
+.wave { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #000; opacity: 0; animation: wave 1.2s ease-out both; }
+.wave:nth-child(2) { animation-delay: .22s; }
+.wave:nth-child(3) { animation-delay: .44s; }
+@keyframes wave { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(3.4); opacity: 0; } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* ---------- videos ---------- */
+.lib { max-width: 1000px; margin: 0 auto; padding: 10px var(--pad) 28px; }
+.lib h1, .prog h1 { font-size: 34px; line-height: 1.1; font-weight: 800; margin: 14px 0 16px; }
+.cats { display: flex; gap: 8px; margin-bottom: 20px; }
+.cats button { height: 40px; padding: 0 18px; border-radius: 20px; background: var(--fill); font-size: 15px; font-weight: 600; }
+.cats button[aria-pressed="true"] { background: var(--btn); color: var(--btnink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 22px 14px; }
+.vcard { display: block; text-align: left; text-decoration: none; min-width: 0; }
+.vcard .th { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #1c1c1e; color: #fff; }
+.vcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vcard .ytm { position: absolute; inset: 0; display: grid; place-items: center; }
+.vcard .ytm svg { width: 34px; height: 34px; }
+.vcard .ytl { position: absolute; left: 6px; bottom: 6px; padding: 3px 6px; border-radius: 7px; background: rgba(255, 255, 255, .16); font-style: normal; font-size: 12px; line-height: 1; font-weight: 600; }
+.vcard em { position: absolute; right: 6px; bottom: 6px; padding: 3px 6px; border-radius: 7px; background: rgba(0, 0, 0, .82); color: #fff; font-style: normal; font-size: 12px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vcard b { display: block; margin-top: 8px; font-size: 15px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.chk { margin-top: 16px; font-size: 14px; }
+.chk li.bad { font-weight: 800; }
+
+/* ---------- progress ---------- */
+.prog { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 10px var(--pad) 32px; }
+.stats { display: grid; grid-template-columns: 1.5fr 1fr 1fr; align-items: end; gap: 12px; margin-bottom: 30px; }
+.stats b { display: flex; align-items: center; gap: 2px; font-size: 40px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.stats .s1 b { font-size: 76px; }
+.stats .s1 svg { width: 58px; height: 58px; margin-left: -8px; }
+.stats span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; justify-items: center; }
+.cal .h { font-size: 12px; font-weight: 600; color: var(--ink2); padding-bottom: 2px; }
+.cal i { width: min(100%, 44px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 15px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.cal i.fut { color: var(--faint); }
+.cal i.now { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.cal i.on { background: var(--ink); color: var(--bg); }
+.cal i.on.now { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--bg); }
+.prog h2 { display: flex; align-items: baseline; justify-content: space-between; margin: 34px 0 12px; font-size: 20px; font-weight: 800; }
+.prog h2 span { font-size: 15px; font-weight: 600; color: var(--ink2); }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 128px; padding-top: 20px; }
+.bars i { position: relative; flex: 1; max-width: 34px; border-radius: 7px 7px 0 0; background: var(--soft); font-style: normal; }
+.bars i:last-child { background: var(--ink); }
+.bars em { position: absolute; left: -4px; right: -4px; bottom: 100%; margin-bottom: 3px; text-align: center; font-style: normal; font-size: 12px; line-height: 1.2; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.trend { display: grid; gap: 14px; }
+.trend li { display: grid; grid-template-columns: 96px 1fr 30px; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
+.trend b { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tbar { height: 12px; border-radius: 6px; background: var(--fill); overflow: hidden; }
+.tbar i { display: block; height: 100%; border-radius: 6px; background: var(--ink); }
+
+/* ---------- sheets: settings, and the details behind the i ---------- */
+#sheet { position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; justify-items: center; background: rgba(0, 0, 0, .45); }
+#sheet[hidden] { display: none; }
+.sheet { width: 100%; max-width: 560px; max-height: 88vh; max-height: 88dvh; overflow: auto; overscroll-behavior: contain; background: var(--sheet); border-radius: 26px 26px 0 0; padding: 0 var(--pad) calc(26px + env(safe-area-inset-bottom)); animation: up .2s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } }
+.sheet header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 8px 0; margin-right: -10px; background: var(--sheet); }
+.sheet h2 { font-size: 22px; line-height: 1.15; font-weight: 800; }
+.sheet h3 { margin: 22px 0 6px; font-size: 15px; font-weight: 800; }
+.sheet p { margin-bottom: 10px; }
+.sheet .by { color: var(--ink2); font-weight: 600; }
+.sheet ol, .sheet ul { padding-left: 22px; margin-bottom: 10px; }
+.sheet ol { list-style: decimal; }
+.sheet ul { list-style: disc; }
+.sheet li { margin-bottom: 6px; }
+.sheet .small { font-size: 14px; color: var(--ink2); }
+.chipsrow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.chipsrow button { min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--fill2); font-size: 15px; font-weight: 600; }
+.chipsrow button[aria-pressed="true"] { background: var(--btn); color: var(--btnink); }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; border-top: 1px solid var(--line); font-weight: 600; }
+.sw { position: relative; flex: none; width: 54px; height: 32px; border-radius: 16px; background: var(--soft); transition: background .15s; }
+.sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sw[aria-checked="true"] { background: var(--btn); }
+.sw[aria-checked="true"]::after { transform: translateX(22px); background: var(--btnink); }
+.rowbtn { display: flex; align-items: center; width: 100%; min-height: 60px; border-top: 1px solid var(--line); font-weight: 600; text-align: left; }
+
+@media (min-width: 720px) {
+  #sheet { align-items: center; }
+  .sheet { border-radius: 26px; }
+  .stitle { font-size: 34px; }
+}
+@media (max-height: 640px) {
+  .word { font-size: clamp(44px, 14vw, 64px); margin-top: 4px; margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .medal path { stroke-dashoffset: 0; }
+  .wave { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+<main id="main" tabindex="-1"></main>
+<nav id="tabs" aria-label="Sections"><button data-act="tab" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8.3v7.4l6-3.7z" fill="currentColor"/></svg>Today</button><button data-act="tab" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="7.6" height="7.6" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.4" y="3.5" width="7.6" height="7.6" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="13.9" width="7.6" height="7.6" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.4" y="13.9" width="7.6" height="7.6" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Videos</button><button data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>Progress</button></nav>
+</div>
+<div id="sheet" hidden></div>
+<script>(function(){
+'use strict';
+const SRC = {
+ "cool": {"t": "Fujiki, Huber and Sivasankar (2021), straw exercises after loud voice use", "u": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9815935"},
+ "order": {"t": "Ragan, Vehicular vocalizing to start your day (Journal of Singing, 2019): stretch, breathe, gentle voice, then resonance", "u": "https://kariragan.com/wp-content/uploads/2013/03/Vehicular-Vocalizing-to-Start-Your-Day-JOS-2019.pdf"},
+ "pml": {"t": "Maas and others (2008), Principles of motor learning in speech treatment", "u": "https://pubs.asha.org/doi/10.1044/1058-0360(2008/025)"},
+ "shadow": {"t": "Foote and McDonough (2017), shadowing for 8 weeks", "u": "https://www.jbe-platform.com/content/journals/10.1075/jslp.3.1.02foo"},
+ "fife": {
+  "t": "NHS Fife, Shaping your voice: deepen and darken pitch and resonance",
+  "u": "https://nhsfife.org/services/all-services/patient-advice/shaping-your-voice-deependarken-pitch-and-resonance"
+ },
+ "gic": {
+  "t": "London Gender Identity Clinic voice group study (2019), on how far training lowers pitch",
+  "u": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6528553/"
+ },
+ "titze": {
+  "t": "Ingo Titze, Straw phonation (Journal of Singing, 2010)",
+  "u": "https://www.vocology.utah.edu/_resources/documents/intro_a_video_straw_phonation_titze.pdf"
+ },
+ "sovt": {
+  "t": "Randomized trial of lip trill, straw and water exercises over three weeks",
+  "u": "https://search.pedro.org.au/search-results/record-detail/55383"
+ },
+ "bets": {
+  "t": "BestBETs evidence review of straw exercises",
+  "u": "https://www.bestbets.org/bets/semi-occluded-vocal-tract-exercises-in-voice-therapy/"
+ },
+ "loudpitch": {
+  "t": "Study of 250 speakers: pitch rises as loudness rises (1997)",
+  "u": "https://scilit.com/publications/7cadc4fc96c431f20743176049badce9"
+ },
+ "clear": {
+  "t": "Research on clear speech: slower pace, more pauses, fuller vowels",
+  "u": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5564313"
+ },
+ "natural": {
+  "t": "Clear speech training and how natural it sounds (2026)",
+  "u": "https://pubs.asha.org/doi/10.1044/2026_JSLHR-25-00691"
+ },
+ "fl": {
+  "t": "Teaching Pronunciation (Iowa State), which sound errors matter most",
+  "u": "https://iastate.pressbooks.pub/teachingpronunciation/chapter/chapter-2-pronunciation-in-language-teaching/"
+ },
+ "accent": {
+  "t": "Shao, Saito and Tierney (TESOL Quarterly, 2022): two weeks of shadowing made learners easier to understand",
+  "u": "https://discovery.ucl.ac.uk/10143786/1/TESOL%20Quarterly%20-%202022.pdf"
+ },
+ "fry": {
+  "t": "University of Utah Health, vocal fry and voice fatigue",
+  "u": "https://healthcare.utah.edu/the-scope/all/2016/02/cure-vocal-fry-simple-telling-someone-speak"
+ },
+ "fops": {
+  "t": "Meta-analysis of 30 trials on fear of public speaking (2019)",
+  "u": "https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2019.00488/pdf"
+ }
+};
+const TWISTER_POOL = ["Red leather, yellow leather, red leather, yellow leather","Unique New York, unique New York, you know you need unique New York","Very well, we will wait while Vera waves","Three thin thinkers thought through the theory","Peter Piper picked a peck of pickled peppers","She sells seashells by the seashore","Which wristwatch is the Swiss wristwatch","The video viewer was very wary of the wide river"];
+const TEXTS = [{"author":"John F. Kennedy","title":"Inaugural Address","year":1961,"text":"In the long history of the world, only a few generations have been granted the role of defending freedom in its hour of maximum danger. I do not shrink from this responsibility—I welcome it. I do not believe that any of us would exchange places with any other people or any other generation. The energy, the faith, the devotion which we bring to this endeavor will light our country and all who serve it—and the glow from that fire can truly light the world. And so, my fellow Americans: ask not what your country can do for you—ask what you can do for your country. My fellow citizens of the world: ask not what America will do for you, but what together we can do for the freedom of man.","words":130},{"author":"Franklin D. Roosevelt","title":"First Inaugural Address","year":1933,"text":"I am certain that my fellow Americans expect that on my induction into the Presidency I will address them with a candor and a decision which the present situation of our Nation impels. This is preeminently the time to speak the truth, the whole truth, frankly and boldly. Nor need we shrink from honestly facing conditions in our country today. This great Nation will endure as it has endured, will revive and will prosper. So, first of all, let me assert my firm belief that the only thing we have to fear is fear itself—nameless, unreasoning, unjustified terror which paralyzes needed efforts to convert retreat into advance. In every dark hour of our national life a leadership of frankness and vigor has met with that understanding and support of the people themselves which is essential to victory. I am convinced that you will again give that support to leadership in these critical days.","words":153},{"author":"Abraham Lincoln","title":"The Gettysburg Address","year":1863,"text":"Four score and seven years ago our fathers brought forth on this continent, a new nation, conceived in Liberty, and dedicated to the proposition that all men are created equal. Now we are engaged in a great civil war, testing whether that nation, or any nation so conceived and so dedicated, can long endure. We are met on a great battle-field of that war. We have come to dedicate a portion of that field, as a final resting place for those who here gave their lives that that nation might live. It is altogether fitting and proper that we should do this. But, in a larger sense, we can not dedicate—we can not consecrate—we can not hallow—this ground. The brave men, living and dead, who struggled here, have consecrated it, far above our poor power to add or detract.","words":139},{"author":"Jerome K. Jerome","title":"Three Men in a Boat","year":1889,"text":"It always does seem to me that I am doing more work than I should do. It is not that I object to the work, mind you; I like work: it fascinates me. I can sit and look at it for hours. I love to keep it by me: the idea of getting rid of it nearly breaks my heart. You cannot give me too much work; to accumulate work has almost become a passion with me: my study is so full of it now, that there is hardly an inch of room for any more. I shall have to throw out a wing soon. And I am careful of my work, too. Why, some of the work that I have by me now has been in my possession for years and years, and there isn't a finger-mark on it. I take a great pride in my work; I take it down now and then and dust it. No man keeps his work in a better state of preservation than I do.","words":172},{"author":"Henry David Thoreau","title":"Walden","year":1854,"text":"I went to the woods because I wished to live deliberately, to front only the essential facts of life, and see if I could not learn what it had to teach, and not, when I came to die, discover that I had not lived. I did not wish to live what was not life, living is so dear; nor did I wish to practise resignation, unless it was quite necessary. I wanted to live deep and suck out all the marrow of life, to live so sturdily and Spartan-like as to put to rout all that was not life, to cut a broad swath and shave close, to drive life into a corner, and reduce it to its lowest terms, and, if it proved to be mean, why then to get the whole and genuine meanness of it, and publish its meanness to the world; or if it were sublime, to know it by experience, and be able to give a true account of it in my next excursion.","words":169},{"author":"Kenneth Grahame","title":"The Wind in the Willows","year":1908,"text":"The Mole had been working very hard all the morning, spring-cleaning his little home. First with brooms, then with dusters; then on ladders and steps and chairs, with a brush and a pail of whitewash; till he had dust in his throat and eyes, and splashes of whitewash all over his black fur, and an aching back and weary arms. Spring was moving in the air above and in the earth below and around him, penetrating even his dark and lowly little house with its spirit of divine discontent and longing. It was small wonder, then, that he suddenly flung down his brush on the floor, said 'Bother!' and 'O blow!' and also 'Hang spring-cleaning!' and bolted out of the house without even waiting to put on his coat.","words":129},{"author":"Aesop, translated by George Fyler Townsend","title":"The North Wind and the Sun","year":1867,"text":"The North Wind and the Sun disputed as to which was the most powerful, and agreed that he should be declared the victor who could first strip a wayfaring man of his clothes. The North Wind first tried his power and blew with all his might, but the keener his blasts, the closer the Traveler wrapped his cloak around him, until at last, resigning all hope of victory, the Wind called upon the Sun to see what he could do. The Sun suddenly shone out with all his warmth. The Traveler no sooner felt his genial rays than he took off one garment after another, and at last, fairly overcome with heat, undressed and bathed in a stream that lay in his path. Persuasion is better than Force.","words":128},{"author":"Aesop, translated by George Fyler Townsend","title":"The Hare and the Tortoise","year":1867,"text":"A Hare one day ridiculed the short feet and slow pace of the Tortoise, who replied, laughing: \"Though you be swift as the wind, I will beat you in a race.\" The Hare, believing her assertion to be simply impossible, assented to the proposal; and they agreed that the Fox should choose the course and fix the goal. On the day appointed for the race the two started together. The Tortoise never for a moment stopped, but went on with a slow but steady pace straight to the end of the course. The Hare, lying down by the wayside, fell fast asleep. At last waking up, and moving as fast as he could, he saw the Tortoise had reached the goal, and was comfortably dozing after her fatigue. Slow but steady wins the race.","words":134},{"author":"Jack London","title":"To Build a Fire","year":1908,"text":"Day had broken cold and grey, exceedingly cold and grey, when the man turned aside from the main Yukon trail and climbed the high earth-bank, where a dim and little-travelled trail led eastward through the fat spruce timberland. It was a steep bank, and he paused for breath at the top, excusing the act to himself by looking at his watch. It was nine o'clock. There was no sun nor hint of sun, though there was not a cloud in the sky. It was a clear day, and yet there seemed an intangible pall over the face of things, a subtle gloom that made the day dark, and that was due to the absence of sun.","words":116},{"author":"O. Henry","title":"The Gift of the Magi","year":1905,"text":"One dollar and eighty-seven cents. That was all. And sixty cents of it was in pennies. Pennies saved one and two at a time by bulldozing the grocer and the vegetable man and the butcher until one's cheeks burned with the silent imputation of parsimony that such close dealing implied. Three times Della counted it. One dollar and eighty-seven cents. And the next day would be Christmas. There was clearly nothing to do but flop down on the shabby little couch and howl. So Della did it. Which instigates the moral reflection that life is made up of sobs, sniffles, and smiles, with sniffles predominating.","words":105},{"author":"Mark Twain","title":"The Adventures of Tom Sawyer","year":1876,"text":"Tom said to himself that it was not such a hollow world, after all. He had discovered a great law of human action, without knowing it—namely, that in order to make a man or a boy covet a thing, it is only necessary to make the thing difficult to attain. If he had been a great and wise philosopher, like the writer of this book, he would now have comprehended that Work consists of whatever a body is obliged to do, and that Play consists of whatever a body is not obliged to do. And this would help him to understand why constructing artificial flowers or performing on a tread-mill is work, while rolling ten-pins or climbing Mont Blanc is only amusement.","words":122},{"author":"Arthur Conan Doyle","title":"A Scandal in Bohemia","year":1891,"text":"To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex. It was not that he felt any emotion akin to love for Irene Adler. All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind. He was, I take it, the most perfect reasoning and observing machine that the world has seen, but as a lover he would have placed himself in a false position. He never spoke of the softer passions, save with a gibe and a sneer. They were admirable things for the observer—excellent for drawing the veil from men's motives and actions. But for the trained reasoner to admit such intrusions into his own delicate and finely adjusted temperament was to introduce a distracting factor which might throw a doubt upon all his mental results.","words":154},{"author":"Jane Austen","title":"Pride and Prejudice","year":1813,"text":"It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters. \"My dear Mr. Bennet,\" said his lady to him one day, \"have you heard that Netherfield Park is let at last?\" Mr. Bennet replied that he had not. \"But it is,\" returned she; \"for Mrs. Long has just been here, and she told me all about it.\" Mr. Bennet made no answer. \"Do you not want to know who has taken it?\" cried his wife impatiently. \"You want to tell me, and I have no objection to hearing it.\" This was invitation enough.","words":153},{"author":"Charles Dickens","title":"A Tale of Two Cities","year":1859,"text":"It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, it was the season of Light, it was the season of Darkness, it was the spring of hope, it was the winter of despair, we had everything before us, we had nothing before us, we were all going direct to Heaven, we were all going direct the other way—in short, the period was so far like the present period, that some of its noisiest authorities insisted on its being received, for good or for evil, in the superlative degree of comparison only.","words":118},{"author":"Charles Dickens","title":"A Christmas Carol","year":1843,"text":"Marley was dead: to begin with. There is no doubt whatever about that. The register of his burial was signed by the clergyman, the clerk, the undertaker, and the chief mourner. Scrooge signed it: and Scrooge's name was good upon 'Change, for anything he chose to put his hand to. Old Marley was as dead as a door-nail. Mind! I don't mean to say that I know, of my own knowledge, what there is particularly dead about a door-nail. I might have been inclined, myself, to regard a coffin-nail as the deadest piece of ironmongery in the trade. But the wisdom of our ancestors is in the simile; and my unhallowed hands shall not disturb it, or the Country's done for. You will therefore permit me to repeat, emphatically, that Marley was as dead as a door-nail.","words":137},{"author":"Jack London","title":"The Call of the Wild","year":1903,"text":"Buck did not read the newspapers, or he would have known that trouble was brewing, not alone for himself, but for every tide-water dog, strong of muscle and with warm, long hair, from Puget Sound to San Diego. Because men, groping in the Arctic darkness, had found a yellow metal, and because steamship and transportation companies were booming the find, thousands of men were rushing into the Northland. These men wanted dogs, and the dogs they wanted were heavy dogs, with strong muscles by which to toil, and furry coats to protect them from the frost. Buck lived at a big house in the sun-kissed Santa Clara Valley. Judge Miller's place, it was called.","words":114},{"author":"Lewis Carroll","title":"Alice's Adventures in Wonderland","year":1865,"text":"Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, 'and what is the use of a book,' thought Alice 'without pictures or conversation?' So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.","words":112},{"author":"Herman Melville","title":"Moby-Dick","year":1851,"text":"Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world. It is a way I have of driving off the spleen and regulating the circulation. Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul; whenever I find myself involuntarily pausing before coffin warehouses, and bringing up the rear of every funeral I meet; and especially whenever my hypos get such an upper hand of me, that it requires a strong moral principle to prevent me from deliberately stepping into the street, and methodically knocking people's hats off—then, I account it high time to get to sea as soon as I can.","words":142}];
+
+// Vimeo lengths (seconds) and preview pictures, read from Vimeo on 2026-11-30.
+const VMETA = {"51564143":[136,"https://i.vimeocdn.com/video/355506425-b497c82f09bc71d83c1faf9ebfff9ed7926928611727b22d165b3cf5464cc042-d_640"],"51568750":[219,"https://i.vimeocdn.com/video/355547984-82f83b14a258e35bf26d3a90785544585e285ac29aa79e09df29224b315af245-d_640"],"51608676":[700,"https://i.vimeocdn.com/video/355932189-ffde5daab3c8c8a51c8be051756286a3487c117f009cd32425a684724b23eb5d-d_640"],"30586719":[769,"https://i.vimeocdn.com/video/205542685-29885b5f82411e23bacc47cafa41ae2562157c5b64773efcfbc0ffb199b4fa09-d_640"],"30619245":[254,"https://i.vimeocdn.com/video/205767252-ce726195e295d73eeadb9bb64ee20974522a1666cc5ee8e1c5ac43f6fe9df508-d_640"],"30619569":[672,"https://i.vimeocdn.com/video/205771443-383ebdec93e16047d374ef8aa4a0d3d4596b5299e61a74c0fd2942d167216c43-d_640"],"30620014":[77,"https://i.vimeocdn.com/video/205772082-d6d08a73689e5449475924f65c0c20f8732ca30aeb1ca70855847ab4e60726da-d_640"],"449461701":[457,"https://i.vimeocdn.com/video/943077071-aaedc5195a964ce11b50a59538a4994f36a9b7f7764b4ec7a33bd9cd977c8cda-d_640"],"449402105":[562,"https://i.vimeocdn.com/video/942982953-22c5a70a58bd888dd0d313a16c94e0a5bb85ddb902bc7250a5d989eae76b05aa-d_640"],"449467429":[585,"https://i.vimeocdn.com/video/943086583-84dad426547b13d2d2c4a0c9043c530bf967367a5562bc000853489f078087d3-d_640"],"235912470":[254,"https://i.vimeocdn.com/video/657870701-94bb3c4d6ef7449d05289b7d0ee218625356e3063d8a61c862b4c1f1a61b2f5f-d_640"],"60695683":[173,"https://i.vimeocdn.com/video/421342658-74a41c9858ceb9381bef59acea24395258b0b66a9f9f39229c3c5183d7ff9f4f-d_640"],"60443923":[110,"https://i.vimeocdn.com/video/419717607-a13a8c9b3dee031dfbd5bf9be35d83b544ff1d555e71096ea697e6863dddd704-d_640"],"60495127":[124,"https://i.vimeocdn.com/video/419854505-6198d8b4c3e2a7cca55a8ad3725d1eed58c01074e5254f929f00f1ed340dc7fc-d_640"],"61402671":[130,"https://i.vimeocdn.com/video/426766447-6b1e804f77b2eb7490b4b6af386e4ee1d1a7c5f17321879d1956ee80232a8b69-d_640"],"60695677":[115,"https://i.vimeocdn.com/video/421415176-cd342af5f46dba15d22b78ea28b44b6c4129a899fb0ac290b6f1399522dcbcc0-d_640"],"61130942":[134,"https://i.vimeocdn.com/video/424678458-bb2d6e1685c289589fd5e6f7807499be58ba328056ce15e0bc9aafdd823c6cd4-d_640"],"60495128":[114,"https://i.vimeocdn.com/video/419854398-3a8d57b5836169a99d1c9bb9e809afda820459ba50c89f917162752d4a37a312-d_640"],"236874686":[286,"https://i.vimeocdn.com/video/659240507-238cf16864fbc81fff777abc9d41a9141d449d88ebd167bc6e7d04b054fc042b-d_640"],"195026342":[184,"https://i.vimeocdn.com/video/607141704-163bb9a83336f23af3380b81a6595bec2718741a0fa574615a094f2a648f96f4-d_640"],"126265969":[137,"https://i.vimeocdn.com/video/516642258-279d35ffa155b99db6856b128db22d8b4253cc1ad5fd64d189d8189b27b7dc13-d_640"],"126264912":[103,"https://i.vimeocdn.com/video/516640668-630079dd02cfffc476cba739efa25c20b236091aa6ba06a204e3244349fd9eb3-d_640"],"67851124":[175,"https://i.vimeocdn.com/video/439917091-8b69bcd0c805c22b6b269c73ce42e69eb573956ad00a685a9a4fe1f1bf56f735-d_640"],"67851827":[182,"https://i.vimeocdn.com/video/439918130-e735018729de9eb71ffc13c893c440348057737f74da0e5aadc30709f794de81-d_640"],"61294661":[121,"https://i.vimeocdn.com/video/425934698-a3772ddb50a8f14b5ba1ba87e7cac9030457cdb2ac90e3f879096ca73bcae360-d_640"],"75539095":[219,"https://i.vimeocdn.com/video/450685733-ff5a4954453d37d1ccaeea311f2e610702aa035164d35001094e9dff2b1fa976-d_640"],"76179402":[414,"https://i.vimeocdn.com/video/450914955-15b0c86529050128cecb5fff902e753392d76f907299ff9e7d5da99b57c59f28-d_640"]};
+
+// ---------- Voice Gym 5: the videos and the exercises ----------
+// kind 'v' = Vimeo, plays inside this page. kind 'y' = YouTube, opens outside (Claude pages may not show YouTube).
+// Each row: id, kind, seconds, title, maker, note for the person (optional).
+const NT = 'National Theatre, London';
+const RE = "Rachel's English";
+const SA = 'Sounds American';
+const HH = 'Heather Hansen, speech coach';
+const DS = "D'Arcy Smith, voice coach, University of Cincinnati";
+const FQ = 'Fauquier ENT, ear, nose and throat clinic';
+const CD = 'County Durham and Darlington NHS Trust';
+const VIDS = [
+  // loosen
+  ['7_MvlGKwLh0', 'y', 180, 'Opening up the voice', NT],
+  ['TOFWfjty4OA', 'y', 359, 'Head and neck relaxation', 'East Sussex Healthcare NHS Trust'],
+  ['x8XDkMRjRjM', 'y', 149, 'Vocal physical work', DS],
+  ['YSpn6rsrf_w', 'y', 245, 'Massage for a tight throat', FQ, 'Use light pressure only. Stop if anything hurts.'],
+  ['126264912', 'v', 0, 'Jaw exercises', 'Susan Cameron, speech coach'],
+  // breathe
+  ['51564143', 'v', 0, 'Breath exercise', 'Patsy Rodenburg, voice teacher'],
+  ['Tc-_hoG4nec', 'y', 411, 'Breathing warm-up', NT],
+  ['6mfSIPJtMak', 'y', 151, 'Breathing basics', 'Royal Central School of Speech and Drama'],
+  ['zz0oE7yfBw8', 'y', 204, 'Breathing exercises', CD],
+  // straw
+  ['0xYDvwvmBIM', 'y', 277, 'The straw exercise', 'Ingo Titze, National Center for Voice and Speech'],
+  ['449461701', 'v', 0, 'Straw humming', 'Victoria Lavan, vocal health advisor'],
+  ['3y8oAUhaMmM', 'y', 283, 'Straw exercises', 'East Sussex Healthcare NHS Trust'],
+  ['jPi5O6UYEAs', 'y', 189, 'Exercises with the mouth half closed', 'Center for Voice and Swallowing at Columbia'],
+  ['eC_BFfTzhYE', 'y', 313, 'Seven straw exercises', FQ, 'The exercises start at 1 min 30 sec.'],
+  ['dpx73fzipPY', 'y', 287, 'Lip trills', 'Voice Science, speech pathologists'],
+  ['JNPOAgGMK9o', 'y', 312, 'Bubbles through a tube', 'The Rotherham NHS Foundation Trust', 'You need a glass with 3 to 5 cm of water and a straw.'],
+  ['449402105', 'v', 0, 'Straw in water', 'Victoria Lavan, vocal health advisor', 'You need a glass with 3 to 5 cm of water and a straw.'],
+  ['449467429', 'v', 0, 'Coffee straw', 'Victoria Lavan, vocal health advisor', 'She uses a thin coffee stirrer straw.'],
+  // fuller
+  ['51568750', 'v', 0, 'Intoning', 'Patsy Rodenburg, voice teacher'],
+  ['rBoOyCLlCcU', 'y', 210, 'Resonance warm-up', NT],
+  ['235912470', 'v', 0, 'Find your fullest note', 'David Tyler, voice-over artist'],
+  ['g1SNE84svMo', 'y', 183, 'Forward resonance', 'Center for Voice and Swallowing at Columbia'],
+  ['y0BDxKJAkDM', 'y', 373, 'Resonant voice', FQ, 'Humming starts at 1 min 34 sec.'],
+  ['qwylUxmUacQ', 'y', 195, 'Resonant voice', CD],
+  ['i_n4HewgS0Y', 'y', 232, 'Forward focus', DS],
+  // clear
+  ['30619245', 'v', 0, 'Articulation drills 1', 'Annie Morrison, speech therapist and voice coach', 'She holds a small prop between her teeth. You can do the same drills without it.'],
+  ['uRdFtrv2yGA', 'y', 265, 'Articulation warm-up', NT],
+  ['60695677', 'v', 0, 'Tongue twisters', HH],
+  ['_8tdqL5_Prc', 'y', 511, 'Tongue twister practice', 'Hadar Shemesh, accent coach'],
+  ['_-bgMB_lPyA', 'y', 228, 'Ends of lines', DS],
+  ['61402671', 'v', 0, 'Clear consonants: V and W, R and L, B and P', HH],
+  ['30619569', 'v', 0, 'Articulation drills 2', 'Annie Morrison, speech therapist and voice coach', 'She holds a small prop between her teeth. You can do the same drills without it.'],
+  ['8sQoYa8TptI', 'y', 718, 'Articulation exercises for actors', 'StageMilk, acting coaches'],
+  // loud
+  ['kdvFU4SZ-Ao', 'y', 322, 'How to fill a theater', DS],
+  ['BlcNF7IltoI', 'y', 250, 'Directing the sound', DS],
+  ['KxYBSN31ecg', 'y', 232, 'Using vowels', DS],
+  ['flRikJBXAh8', 'y', 152, 'Vocal presence', 'Royal Central School of Speech and Drama'],
+  // full warm-ups
+  ['CFXqyl4C1J4', 'y', 680, "An actor's voice warm-up", NT],
+  ['Eub7MzfsbdM', 'y', 316, '5 minute warm-up for speakers', 'Page Clements, voice teacher'],
+  ['30586719', 'v', 0, 'Warm-up with the bone prop', 'Annie Morrison, speech therapist and voice coach', 'She holds a small prop between her teeth. You can do the same warm-up without it.'],
+  // English sounds
+  ['_C_uw2PaA2w', 'y', 59, 'Mixing up V and W', RE],
+  ['7PavwYaxcZA', 'y', 267, 'The W sound and the V sound', 'Keenyn Rhodes, Clear English Academy'],
+  ['67851827', 'v', 0, 'Could, would, should', 'American English University'],
+  ['RW94L6606DE', 'y', 154, 'How to make the W', RE],
+  ['nR-K3mrHFv0', 'y', 198, 'How to make F and V', RE],
+  ['YsDXnYmjYLs', 'y', 327, 'The W consonant', 'San Diego Voice and Accent'],
+  ['nMB5mX_PGHQ', 'y', 741, 'The W in "way", with practice words', SA],
+  ['U5Oro6v0klg', 'y', 864, 'The V in "very", with practice words', SA],
+  ['60695683', 'v', 0, 'How to pronounce TH', HH],
+  ['nlKNo1TGALA', 'y', 310, 'The two TH sounds', RE],
+  ['61294661', 'v', 0, 'The American TH', 'Hilary White, American Accent Institute'],
+  ['EZb_EWVCUoE', 'y', 444, 'The TH in "this", with practice words', SA],
+  ['qC0l6GQZtM4', 'y', 470, 'The TH in "think", with practice words', SA],
+  ['BBSU6A-CRx0', 'y', 526, 'How to say the TH sound', 'Keenyn Rhodes, Clear English Academy'],
+  ['67851124', 'v', 0, 'The R in "free"', 'American English University'],
+  ['G_OQjKLvt0E', 'y', 371, 'How to make the R', RE],
+  ['60443923', 'v', 0, 'R and L practice', HH],
+  ['q5a2-KuHkBU', 'y', 432, 'The R sound, with practice words', SA],
+  ['eZ4aCdFSDcs', 'y', 345, 'The American R', 'San Diego Voice and Accent'],
+  ['3XRTN5gW4oU', 'y', 524, 'The American R, part 1', 'Keenyn Rhodes, Clear English Academy'],
+  ['60495127', 'v', 0, 'Long and short vowels', HH],
+  ['DuK3A3pBQlc', 'y', 234, 'Leave and live', RE],
+  ['Y3OKnbAaWSs', 'y', 234, 'Sheep and ship', 'Hadar Shemesh, accent coach'],
+  ['FYI6Vt3uq7s', 'y', 411, 'Sheep or ship, with practice words', SA],
+  ['Xh-KHPHPVXg', 'y', 410, 'Sheep and ship practice', 'Hadar Shemesh, accent coach'],
+  ['236874686', 'v', 0, 'Bad and bed', 'Peggy Tharpe, pronunciation coach'],
+  ['UM9gPzKs1Hg', 'y', 165, 'The vowels in "bed" and "bad"', RE],
+  ['8wEuD-k-qdo', 'y', 167, 'Bed and bad', 'Hadar Shemesh, accent coach'],
+  ['GnWPcvI20Uk', 'y', 430, 'Bed or bad, with practice words', SA],
+  ['sGfBWVaKbdM', 'y', 610, 'Bet and bat, bed and bad', 'SpeechModification, speech therapists'],
+  ['o_GHV6RTy9c', 'y', 171, 'Vowel length before the last sound', RE],
+  ['IG95Nc_KV5g', 'y', 421, 'Voiced and unvoiced endings', RE],
+  ['195026342', 'v', 0, 'The NG sound', 'Susan Cameron, speech coach'],
+  ['6ESY7ueSfrc', 'y', 183, 'How to make the NG', RE],
+  ['8bKIm60nK80', 'y', 545, 'Thin or thing, sin or sing', SA],
+  ['uOG-4ZjR7ic', 'y', 199, 'How to make the H', RE],
+  ['dV6At0g4n78', 'y', 937, 'The H in "home", with practice words', SA],
+  ['c9V4JqRhPdo', 'y', 416, 'Pool and pull', 'Hadar Shemesh, accent coach'],
+  ['ukKuV4fXdTA', 'y', 470, 'Pool and pull in conversation', RE],
+  // extras, in the library only
+  ['ZPPBQcz-ZPk', 'y', 912, '10 mistakes Russian speakers make', 'Hadar Shemesh, accent coach'],
+  ['75539095', 'v', 0, 'Oral posture: how an accent sits in the mouth', 'Erik Singer, dialect coach'],
+  ['76179402', 'v', 0, 'The vowel space', 'Erik Singer, dialect coach'],
+  ['60495128', 'v', 0, 'Linking your words', HH],
+  ['61130942', 'v', 0, 'Minimal pairs', HH],
+  ['51608676', 'v', 0, 'Patsy Rodenburg on freeing the voice', 'Patsy Rodenburg, voice teacher']
+];
+const V = {};
+VIDS.forEach(a => { const m = a[1] === 'v' ? (VMETA[a[0]] || [0, '']) : null; V[a[0]] = { id: a[0], k: a[1], s: m ? m[0] : a[2], t: a[3], by: a[4], note: a[5] || '', th: m ? m[1] : '' }; });
+const vUrl = v => v.k === 'v' ? 'https://vimeo.com/' + v.id : 'https://www.youtube.com/watch?v=' + v.id;
+
+const POOL = {
+  loosen: ['7_MvlGKwLh0', '126264912', 'TOFWfjty4OA', 'x8XDkMRjRjM', 'YSpn6rsrf_w'],
+  breathe: ['51564143', 'Tc-_hoG4nec', '6mfSIPJtMak', 'zz0oE7yfBw8'],
+  straw: ['0xYDvwvmBIM', '449461701', '3y8oAUhaMmM', 'jPi5O6UYEAs', 'eC_BFfTzhYE', 'dpx73fzipPY', 'JNPOAgGMK9o', '449402105', '449467429'],
+  fuller: ['51568750', 'rBoOyCLlCcU', '235912470', 'g1SNE84svMo', 'y0BDxKJAkDM', 'qwylUxmUacQ', 'i_n4HewgS0Y'],
+  clear: ['30619245', 'uRdFtrv2yGA', '60695677', '_8tdqL5_Prc', '_-bgMB_lPyA', '61402671', '30619569', '8sQoYa8TptI'],
+  loud: ['kdvFU4SZ-Ao', 'BlcNF7IltoI', 'KxYBSN31ecg', 'flRikJBXAh8'],
+  full: ['CFXqyl4C1J4', 'Eub7MzfsbdM', '30586719'],
+  extra: ['ZPPBQcz-ZPk', '75539095', '76179402', '60495128', '61130942', '51608676']
+};
+
+const LINE = 'Good morning. My name is [your name]. This is my voice today.';
+// What each part is for, and what to do. The wording was checked against the sources listed in About.
+const SLOT = {
+  loosen: { title: 'Loosen', what: 'a voice that wakes up', sec: 180,
+    goal: 'Frees your neck, jaw and ribs, so nothing squeezes the sound.',
+    throat: 'A tight jaw or neck pulls on the muscles around your voice box. A yawn lowers the voice box and opens the throat, so the voice sounds deeper without forcing it down.',
+    todo: ['Stand or sit tall, with space around you.', 'Copy every stretch and every yawn at the same time as the teacher.', 'Stay gentle the whole time.'],
+    right: 'Your neck and jaw feel looser and your throat feels open.', avoid: 'Do not stretch into pain.',
+    why: 'Speech therapists start a warm-up with stretching, then breathing, then gentle voice work, then resonance. Every session here keeps that order.', src: ['order'] },
+  breathe: { title: 'Breathe', what: 'a louder voice', sec: 240,
+    goal: 'Trains a low, steady breath, which is what makes a voice loud.',
+    throat: 'A full, steady supply of air means your throat does not have to squeeze to keep the sound going.',
+    todo: ['Put one hand on your belly.', 'Breathe when the teacher breathes. Do every breath with them.'],
+    right: 'Your belly and lower ribs widen when you breathe in. Your shoulders stay still.', avoid: 'Do not lift your shoulders. If you feel dizzy, breathe normally for a moment.',
+    why: 'Loudness comes from air. A low, full breath gives you volume without squeezing your throat.', src: [] },
+  straw: { title: 'Straw hum', what: 'a voice that wakes up', sec: 120, timer: 120,
+    goal: 'Starts your voice gently, so it works easily for the rest of the session.',
+    throat: 'It takes pressure off the vocal folds, the two small bands in your throat that vibrate to make sound. It is the gentlest way to warm them up.',
+    todo: ['Hold a thin straw between your lips.', 'Make a steady "ooo" through the straw for 5 seconds. All the air goes through the straw.', 'Slide that sound from low to high and back down, like a siren.', 'No straw? Do the same with loose lips that flap, with your voice on: "brrrr".'],
+    right: 'Pinch your nose: the sound does not change. Your lips feel a light buzz and your throat feels loose.', avoid: 'Do not push. Keep it quiet and easy.',
+    why: 'A narrow straw takes pressure off the vocal folds. In studies the voice started more easily right after it, for some minutes.',
+    now: [[20, 'One steady sound through the straw, 5 seconds at a time'], [120, 'Slide the sound low to high and back, like a siren']], src: ['titze', 'sovt', 'bets'] },
+  fuller: { title: 'Fuller tone', what: 'a deeper voice', sec: 210,
+    goal: 'Finds a full, buzzing tone in your chest and face. That is what makes a voice sound deeper and carry.',
+    throat: 'Humming makes a full sound with very little effort, so you learn a strong tone without squeezing.',
+    todo: ['Put a hand on your chest.', 'Hum or speak with the teacher every time they do.', 'Look for the buzz on your lips and under your hand.'],
+    right: 'You feel a buzz under your hand and on your lips.', avoid: 'Do not force your lowest note. If the sound creaks, go a little higher.',
+    why: 'The buzz is your sign that the tone is full and not squeezed. It lets a voice fill a room without force.', src: ['fife'] },
+  clear: { title: 'Clear speech', what: 'clearer speech', sec: 270,
+    goal: 'Makes your consonants sharp, so people catch every word.',
+    throat: 'It puts the work of speaking clearly into your lips and tongue, so your throat does not have to push to be understood.',
+    todo: ['Copy every lip and tongue move.', 'Say every word and phrase right after the teacher.'],
+    right: 'Your lips and tongue feel warm and quick.', avoid: 'Do not rush. Every sound stays clear.',
+    why: 'Clear consonants need quick, loose lips and tongue. Actors do drills like this before a show.', src: ['clear'] },
+  loud: { title: 'Carry', what: 'a voice that carries', sec: 240,
+    goal: 'Trains your voice to reach the far wall on breath and an open mouth.',
+    throat: 'Loudness that comes from more air and a wider mouth keeps the throat loose. Pushing from the throat is what makes it sore.',
+    todo: ['Stand. Pick a spot on the far wall.', 'Copy the teacher. When they send the voice out, send yours to that spot.', 'Keep your jaw loose and your shoulders down.'],
+    right: 'Your throat feels easy, and the sound seems to arrive at the wall.', avoid: 'Do not shout. If your throat scratches, go quieter and breathe lower.',
+    why: 'A voice gets louder with more air under it and more space in the mouth. Your pitch also rises a little when you get louder. That is normal.', src: ['loudpitch'] },
+  full: { title: 'Full warm-up', what: 'the whole voice', sec: 600,
+    goal: 'Breath, tone, carrying your voice across a room and clear speech, all in one video.',
+    throat: 'It builds loudness from your breath and a full tone, so your throat stays loose.',
+    todo: ['Stand up with space around you.', 'Do everything the teacher does, at the same time, out loud.', 'When they speak to the back of the room, do it too.'],
+    right: 'You followed every part, and your throat feels the same as before or better.', avoid: 'Do not shout from your throat. If it feels tight or scratchy, go quieter.',
+    why: 'Practising daily in short sessions works better than long sessions now and then.', src: ['order', 'pml'] },
+  sound: { title: 'English sound', what: 'English sounds', sec: 240,
+    goal: '', throat: 'When people understand you the first time, you do not have to repeat yourself or push to be heard.',
+    todo: ['Watch once and copy the mouth shape.', 'Pause after each practice word and say it back 3 times.'],
+    right: '', avoid: '',
+    why: 'Repeating words and whole sentences right after a model made learners easier to understand in studies. Their accent ratings changed less: being understood is the realistic gain.', src: ['shadow', 'accent'] },
+  say: { title: 'Say it', what: 'English sounds', sec: 150, timer: 150,
+    goal: '', throat: 'When people understand you the first time, you do not have to repeat yourself or push to be heard.',
+    todo: [], right: '', avoid: '',
+    why: 'Practice without the teacher is what makes a new sound stay. Short daily practice works better than long practice now and then.',
+    now: [[75, 'Say every word 3 times'], [150, 'Say the sentence 3 times, then the words again']], src: ['pml', 'shadow'] },
+  read: { title: 'Read to the far wall', what: 'a voice that carries', sec: 180, timer: 180,
+    goal: 'Puts everything from the videos into real sentences. Daily speaking practice is where confidence starts.',
+    throat: 'The pauses at every full stop let you breathe, so you never get short of air and squeeze out the end of a sentence.',
+    todo: ['Stand. Pick a spot on the far wall and speak to it.', 'Read the text out loud, as if to 20 people. Start on an easy note, stay loud, finish every word.', 'Read it a second time. Go a little slower and pause at every full stop.'],
+    right: 'You needed more breath than in normal talk, and you did not rush.', avoid: 'Do not let your voice fade at the end of a sentence.',
+    why: 'A stronger voice only stays when you use it in real sentences, away from the video. Slower pace, pauses and finished word endings make listeners understand more.',
+    now: [[90, 'First reading, loud, to the far wall'], [180, 'Second reading, a little slower, pause at every full stop']], src: ['clear', 'natural'] },
+  cool: { title: 'Cool down', what: 'a voice that wakes up', sec: 60, timer: 60,
+    goal: 'Brings your voice back to easy after the loud reading.',
+    throat: 'After loud speaking, straw work brought felt effort almost back to normal in a small study.',
+    todo: ['Make a gentle, quiet "ooo" through the straw, sliding a little up and down.', 'No straw? A quiet "brrrr" with loose lips.'],
+    right: 'Your throat feels easy, the same as at the start or better.', avoid: 'Do not get loud.',
+    why: 'A short cool-down after loud speaking helps your voice recover.',
+    now: [[60, 'Quiet straw "ooo", small slides']], src: ['cool'] }
+};
+// The three kinds of day. They take turns, so each day has its own job.
+const FOCUS = [
+  { slot: 'fuller', w: 'Fuller', name: 'A fuller voice', line: 'Find the buzz that makes your voice sound deeper without pushing it down.' },
+  { slot: 'clear', w: 'Clearer', name: 'Clearer speech', line: 'Wake up your lips and tongue, so people catch every word.' },
+  { slot: 'loud', w: 'Louder', name: 'A voice that carries', line: 'Send your voice to the far wall on breath, with a loose throat.' }
+];
+const FULLDAY = { slot: 'full', w: 'Warm-up', name: 'One full warm-up', line: 'One longer video takes you through breath, tone, carrying and clear speech.' };
+
+// One English sound per day.
+const SOUNDS = [
+  { id: 'wv', title: 'W and V', goal: 'Russian has no W, so W often comes out as V, or V as W. Mixing them changes the word: "wine" or "vine". The hard part is fast speech, where W and V sit next to each other.',
+    steps: ['For W, push your lips into a small circle. Your teeth touch nothing.', 'For V, rest your top teeth on your bottom lip and buzz.', 'Say each pair out loud. Check your lips in a mirror or your front camera.', 'Then the sentence, slowly first, then at normal speed. W and V must stay different when you speed up.'],
+    pairs: [['west', 'vest'], ['wine', 'vine'], ['worse', 'verse'], ['wiper', 'viper'], ["we've", 'weave'], ["would've", 'wood of']], sentence: "We've never wanted a very wide view of the vineyard, whatever Victor values.",
+    right: 'Your teeth touch your lip on V and never on W.', avoid: 'Do not use the same lip shape for both.',
+    vids: ['7PavwYaxcZA', '67851827', '_C_uw2PaA2w', '61402671', 'RW94L6606DE', 'nR-K3mrHFv0', 'YsDXnYmjYLs', 'nMB5mX_PGHQ', 'U5Oro6v0klg'] },
+  { id: 'th', title: 'TH', goal: 'The TH in "think" and "this". Many learners say S, Z, T or D in its place. It rarely blocks understanding, but listeners notice it.',
+    steps: ['Put the tip of your tongue between your teeth.', 'Blow air over it: "thhh". For "this", add your voice.', 'Say each pair out loud. The two words must sound different.'],
+    pairs: [['think', 'sink'], ['three', 'tree'], ['then', 'zen'], ['breathe', 'breeze'], ['clothes', 'close'], ['months', 'monks'], ['sixth', 'six']], sentence: 'Both of them thought the sixth month was worth the theatre tickets.',
+    right: 'You feel your tongue touch your top teeth on every TH.', avoid: 'Do not hide the tongue behind your teeth, and do not bite it. The air keeps flowing.',
+    vids: ['60695683', 'nlKNo1TGALA', '61294661', 'EZb_EWVCUoE', 'qC0l6GQZtM4', 'BBSU6A-CRx0'] },
+  { id: 'r', title: 'R', goal: 'The American R. In Russian the tongue taps or rolls. In English it must not.',
+    steps: ['Round your lips a little.', 'Pull your tongue back. The tip points up and touches nothing.', 'Hold the sound for 3 seconds: "rrrr". It stays smooth, with no flutter and no scrape in the throat.'],
+    pairs: [['right', 'light'], ['red', 'led'], ['correct', 'collect'], ['world'], ['rural'], ['mirror']], sentence: 'Rural roads rarely cross right through the rivers of the world.',
+    right: 'Your tongue never taps the roof of your mouth.', avoid: 'Do not roll or tap the R.',
+    vids: ['67851124', 'G_OQjKLvt0E', '60443923', 'q5a2-KuHkBU', 'eZ4aCdFSDcs', '3XRTN5gW4oU'] },
+  { id: 'ship', title: 'Ship and sheep', goal: 'English has two "i" sounds. The mouth is tight for "sheep" and relaxed for "ship". They make different words.',
+    steps: ['For "sheep", smile and lift your tongue high: "eee".', 'For "ship", relax your face and tongue and drop your jaw a little: "ih".', 'Say each pair out loud. Tight, then relaxed.'],
+    pairs: [['sheep', 'ship'], ['leave', 'live'], ['reach', 'rich'], ['feel', 'fill'], ['beach', 'bitch'], ['sheet', 'shit']], sentence: 'Please leave a little extra cheese in the big green dish.',
+    right: 'Your lips spread for "sheep" and relax for "ship".', avoid: 'Do not just say "eee" shorter. The mouth shape must change.',
+    vids: ['60495127', 'DuK3A3pBQlc', 'Y3OKnbAaWSs', 'FYI6Vt3uq7s', 'Xh-KHPHPVXg'] },
+  { id: 'bad', title: 'Bad and bed', goal: 'The vowel in "bad" needs a much more open mouth than the vowel in "bed".',
+    steps: ['For "bad", drop your jaw and pull your lips back a little. The tongue tip stays behind your bottom teeth.', 'For "bed", open only halfway: "eh".', 'Say each pair out loud. Wide, then half.'],
+    pairs: [['bad', 'bed'], ['sad', 'said'], ['had', 'head'], ['marry', 'merry'], ['axe', 'ex'], ['sat', 'set']], sentence: "Thanks, Jack. That's exactly the bad habit I said I'd attack.",
+    right: 'Your jaw drops lower on "bad" than on "bed".', avoid: 'Do not keep your jaw still.',
+    vids: ['236874686', 'UM9gPzKs1Hg', '8wEuD-k-qdo', 'GnWPcvI20Uk', 'sGfBWVaKbdM'] },
+  { id: 'ends', title: 'Word endings', goal: 'Russian turns a final B, D, G, V, Z into P, T, K, F, S. In English that changes the word: "prize" becomes "price", "leave" becomes "leaf". Keep the voice on to the end, and make the vowel before it longer.',
+    steps: ['Say each word slowly and make the last sound heard: "walk-T", "boat-S", "han-DZ".', 'Say each pair out loud. The vowel is longer in the first word: "baaad", "bat".', 'Say the sentence. Let every last sound be heard.'],
+    pairs: [['bad', 'bat'], ['bag', 'back'], ['prize', 'price'], ['proved', 'proofed'], ['leave', 'leaf'], ['eyes', 'ice']], sentence: 'He proved the bags and the gloves were saved, then waved goodbye.',
+    right: 'A listener can hear the last sound of every word.', avoid: 'Do not add a vowel after the last sound: "bad", not "bad-uh".',
+    vids: ['o_GHV6RTy9c', '61402671', 'IG95Nc_KV5g'] },
+  { id: 'ng', title: 'NG', goal: 'Russian has no NG sound, so "sing" comes out as "sin" or "sink", or with a hard G on the end. The back of the tongue makes this sound. The tip does nothing.',
+    steps: ['Say "k" and feel where the back of your tongue touches the roof of your mouth.', 'Put the tongue there again, keep it there, and hum through your nose: "ng".', 'Say each pair out loud. The NG words end in a hum, with no G and no K.'],
+    pairs: [['thin', 'thing'], ['sin', 'sing'], ['sun', 'sung'], ['win', 'wing'], ['sinner', 'singer'], ['thing', 'think']], sentence: 'The young singer was bringing something strong to the evening meeting.',
+    right: 'The sound comes out through your nose, and your tongue tip rests behind your bottom teeth.', avoid: 'Do not finish with a G or a K: "sing", not "sing-g" or "sink".',
+    vids: ['195026342', '6ESY7ueSfrc', '8bKIm60nK80'] },
+  { id: 'h', title: 'H', goal: 'The English H is only breath. Russian speakers often use the scraping "kh" sound from the back of the mouth, which sounds harsh in English.',
+    steps: ['Breathe out onto your hand as if you were fogging a mirror. That quiet breath is the H.', 'Your tongue stays low and touches nothing.', 'Say each pair out loud. The first word starts with breath only, the second has no H at all.'],
+    pairs: [['hair', 'air'], ['heat', 'eat'], ['hold', 'old'], ['hate', 'eight'], ['behind'], ['perhaps']], sentence: 'Harry hoped his whole household would be happy here, perhaps for half a year.',
+    right: 'There is no scraping noise at the back of your mouth.', avoid: 'Do not lift the back of your tongue. If you hear scraping, open your throat as for a yawn.',
+    vids: ['uOG-4ZjR7ic', 'dV6At0g4n78'] },
+  { id: 'pool', title: 'Pool and pull', goal: 'English has two "u" sounds. "Pool" is long, with tight round lips. "Pull" is short, with relaxed lips. Russian has one "u", so the two words come out the same.',
+    steps: ['For "pool", push your lips forward into a tight circle: "oo".', 'For "pull", relax your lips and let your tongue drop a little. The sound is short.', 'Say each pair out loud. Tight, then relaxed.'],
+    pairs: [['pool', 'pull'], ['fool', 'full'], ['Luke', 'look'], ['suit', 'soot'], ["who'd", 'hood'], ['stewed', 'stood']], sentence: 'The good cook took a look, then moved the food to the cool blue room.',
+    right: 'Your lips are tight for "pool" and loose for "pull".', avoid: 'Do not just say the same sound shorter. The lips must relax.',
+    vids: ['c9V4JqRhPdo', 'ukKuV4fXdTA'] }
+];
+// W and V every other day; the other sounds take turns on the days between.
+const ROTATION = ['wv', 'th', 'wv', 'ends', 'wv', 'ship', 'wv', 'r', 'wv', 'bad', 'wv', 'ng', 'wv', 'h', 'wv', 'pool'];
+const TWISTERS = ['Red leather, yellow leather.', 'Unique New York.', 'She sells seashells by the seashore.', 'A proper copper coffee pot.', 'Three free throws.', 'Truly rural.', 'The lips, the teeth, the tip of the tongue.', 'Very well, we will wait while Vera waves.'];
+
+// The five questions after every session.
+const CHECKS = [
+  { id: 'awake', q: 'Does your voice start easily, with no rough sound?', short: 'Awake', fix: 'Tomorrow, do the straw hum for one more minute before you go on.' },
+  { id: 'louder', q: 'Can you speak loudly now with a relaxed throat?', short: 'Louder', fix: 'Tomorrow, take a low breath before every sentence you read.' },
+  { id: 'deeper', q: 'Does it feel fuller and more relaxed than before?', short: 'Deeper', fix: 'Tomorrow, hum longer with a hand on your chest. Find the buzz before you speak.' },
+  { id: 'project', q: 'Could a person at the far wall hear every word?', short: 'Carries', fix: 'Tomorrow, read to a spot farther away and slow down.' },
+  { id: 'confident', q: 'Do you feel more ready to speak up today?', short: 'Confident', fix: 'This one grows with days in a row. Today, send one voice message in your warmed-up voice.' }
+];
+const EASY_TEXT = { title: 'An easy text', author: 'written for this program', year: 2026, text: 'Good morning, everyone. Thank you for coming. Today I want to tell you about a small change that helped me. Every morning I stand up, breathe low and speak out loud for a few minutes. At first it felt strange. My voice was quiet and I spoke too fast. Now I start slowly. I open my mouth more. I finish every word. People in the back of the room can hear me, and I do not have to shout. It takes fifteen minutes a day. If you try it for two weeks, you will hear the difference too. Thank you for listening.' };
+
+// ---------- helpers ----------
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtDate = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const todayKey = () => fmtDate(new Date());
+const dayKey = back => { const d = new Date(); d.setDate(d.getDate() - back); return fmtDate(d); };
+const dur = s => s % 60 ? (s < 60 ? s + ' sec' : Math.floor(s / 60) + ' min ' + (s % 60) + ' sec') : (s / 60) + ' min';
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + pad(s % 60); };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(hz) { if (!hz) return ''; const m = Math.round(69 + 12 * Math.log2(hz / 440)); return NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+const semis = (a, b) => 12 * Math.log2(a / b);
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---------- saved state ----------
+const LS_KEY = 'voicegym.v1';
+const DEFAULTS = { done: {}, days: {}, pitchLog: [], baseline: 0, target: 0, best: {}, talks: 0, stair: 0, updatedAt: 0 };
+let S = Object.assign({}, DEFAULTS);
+try { const raw = localStorage.getItem(LS_KEY); if (raw) S = Object.assign({}, DEFAULTS, JSON.parse(raw)); } catch (e) {}
+let remoteDoc = null, remoteBusy = false, remoteDirty = false, remoteTimer = 0, syncState = 'device';
+function saveLocal() { if (DEMO) return; try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.updatedAt = Date.now(); saveLocal(); queueRemote(); }
+function queueRemote() {
+  if (DEMO || !remoteDoc) return;
+  remoteDirty = true;
+  clearTimeout(remoteTimer);
+  remoteTimer = setTimeout(flushRemote, 1500);
+}
+async function flushRemote() {
+  if (!remoteDoc || remoteBusy || !remoteDirty) return;
+  remoteBusy = true; remoteDirty = false;
+  try { await remoteDoc.set({ state: JSON.parse(JSON.stringify(S)), updatedAt: S.updatedAt }); }
+  catch (e) { if (e && e.code === 'invalid_argument') { remoteDoc = null; syncState = 'device'; } }
+  remoteBusy = false;
+  if (remoteDirty) queueRemote();
+}
+async function initRemote() {
+  if (!(window.claude && typeof window.claude.use === 'function')) return;
+  try {
+    const both = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const db = both[0], user = both[1];
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    remoteDoc = db.doc('data/users/' + uid + '/state');
+    const snap = await remoteDoc.get();
+    const data = snap.exists ? snap.data() : null;
+    if (data && data.state && (data.updatedAt || 0) > (S.updatedAt || 0)) {
+      S = Object.assign({}, DEFAULTS, JSON.parse(JSON.stringify(data.state)));
+      saveLocal();
+      if (typeof onRemoteState === 'function') onRemoteState();
+    } else if (S.updatedAt) { queueRemote(); }
+    syncState = 'account';
+    const el = $('#syncnote'); if (el) el.textContent = syncText();
+  } catch (e) {}
+}
+const syncText = () => syncState === 'account' ? 'Progress is saved to your Claude account and follows you between devices.' : 'Progress is saved on this device.';
+// ---------- sound ----------
+let AC = null;
+function audio() {
+  if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) { try { AC = new C(); } catch (e) {} } }
+  if (AC && AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
+  return AC;
+}
+// A soft buzzy tone. Phone speakers cannot play very low notes, so the tone carries overtones that the ear reads as the low note.
+function playTone(f0, dur, opts) {
+  const ac = audio(); if (!ac) return null;
+  opts = opts || {};
+  const t0 = ac.currentTime + (opts.delay || 0);
+  const osc = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain();
+  osc.type = 'sawtooth'; lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.5;
+  osc.frequency.setValueAtTime(f0, t0);
+  if (opts.glideTo) {
+    const gs = t0 + (opts.holdStart || 0), ge = gs + (opts.glideDur || 1);
+    osc.frequency.setValueAtTime(f0, gs);
+    osc.frequency.exponentialRampToValueAtTime(opts.glideTo, ge);
+  }
+  const vol = opts.vol || 0.22;
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.04);
+  g.gain.setValueAtTime(vol, t0 + dur - 0.08);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  osc.connect(lp); lp.connect(g); g.connect(ac.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.05);
+  return osc;
+}
+function chime() { if (S.sound === false) return; const ac = audio(); if (!ac) return; [660, 880].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); const t = ac.currentTime + i * 0.16; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.3); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.32); }); }
+function click() { if (S.sound === false) return; const ac = audio(); if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); const t = ac.currentTime; o.frequency.value = 1000; g.gain.setValueAtTime(0.12, t); g.gain.linearRampToValueAtTime(0, t + 0.04); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.05); }
+// ---------- spoken words (Claude voice when offered, the device voice otherwise) ----------
+const Voice = { claude: null, browser: false, list: [] };
+const CL_VOICES = ['buttery', 'airy', 'glassy', 'rounded'];
+function refreshBrowserVoices() {
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    Voice.browser = true;
+    Voice.list = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  } catch (e) {}
+}
+const voiceReady = () => !!Voice.claude || Voice.browser;
+function say(text, i, rate) {
+  i = i || 0; rate = rate || 0.9;
+  if (Voice.claude) {
+    return Voice.claude.speak(text, { voice: CL_VOICES[i % 4], rate: rate, language: 'en' }).catch(e => {
+      if (e && (e.code === 'not_granted')) { Voice.claude = null; if (Voice.browser) return sayBrowser(text, i, rate); }
+      throw e;
+    });
+  }
+  if (Voice.browser) return sayBrowser(text, i, rate);
+  return Promise.reject(new Error('no voice'));
+}
+function sayBrowser(text, i, rate) {
+  return new Promise((res, rej) => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (Voice.list.length) u.voice = Voice.list[i % Voice.list.length];
+      u.lang = 'en-US'; u.rate = rate;
+      const t = setTimeout(res, 5000);
+      u.onend = () => { clearTimeout(t); res(); };
+      u.onerror = e => { clearTimeout(t); rej(e); };
+      speechSynthesis.speak(u);
+    } catch (e) { rej(e); }
+  });
+}
+
+//<pitch-core>
+function prepSignal(x, sr) {
+  const maxN = Math.min(x.length, Math.floor(sr * 90));
+  const dec = Math.max(1, Math.floor(sr / 8000));
+  const fs = sr / dec, n = Math.floor(maxN / dec);
+  const y = new Float32Array(n);
+  let prevIn = 0, prevOut = 0;
+  const a = 1 / (1 + 2 * Math.PI * 50 / fs); // gentle high-pass at 50 Hz removes rumble
+  for (let i = 0; i < n; i++) {
+    let s = 0; const b = i * dec;
+    for (let k = 0; k < dec; k++) s += x[b + k];
+    s /= dec;
+    const out = a * (prevOut + s - prevIn);
+    prevIn = s; prevOut = out; y[i] = out;
+  }
+  return { y: y, fs: fs };
+}
+function framePitch(y, s, win, minLag, maxLag, fs, buf) {
+  let e = 0;
+  for (let i = 0; i < win; i++) { const v = y[s + i]; e += v * v; }
+  const rms = Math.sqrt(e / win);
+  if (rms < 1e-4) return { hz: 0, clarity: 0, rms: rms };
+  for (let tau = minLag - 1; tau <= maxLag + 1; tau++) {
+    let ac = 0, m = 0; const lim = win - tau;
+    for (let i = 0; i < lim; i++) { const p = y[s + i], q = y[s + i + tau]; ac += p * q; m += p * p + q * q; }
+    buf[tau] = m > 0 ? 2 * ac / m : 0;
+  }
+  let best = 0, first = -1; const peaks = [];
+  for (let tau = minLag; tau <= maxLag; tau++) {
+    if (buf[tau] > 0 && buf[tau] > buf[tau - 1] && buf[tau] >= buf[tau + 1]) { peaks.push(tau); if (buf[tau] > best) best = buf[tau]; }
+  }
+  if (!peaks.length || best < 0.55) return { hz: 0, clarity: best, rms: rms };
+  for (let k = 0; k < peaks.length; k++) { if (buf[peaks[k]] >= 0.9 * best) { first = peaks[k]; break; } }
+  const p0 = buf[first - 1], p1 = buf[first], p2 = buf[first + 1], d = p0 - 2 * p1 + p2;
+  const shift = d !== 0 ? 0.5 * (p0 - p2) / d : 0;
+  return { hz: fs / (first + shift), clarity: p1, rms: rms };
+}
+function summarize(frames) {
+  const q = (arr, p) => { if (!arr.length) return 0; const s = arr.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+  const thr = 0.12 * q(frames.map(f => f.rms), 0.95);
+  let v = frames.filter(f => f.hz > 0 && f.rms > thr);
+  if (v.length < 30) return null;
+  const med0 = q(v.map(f => f.hz), 0.5);
+  v = v.filter(f => f.hz > med0 * 0.55 && f.hz < med0 * 1.8);
+  if (v.length < 30) return null;
+  const hz = v.map(f => f.hz);
+  const meanRms = v.reduce((a, f) => a + f.rms, 0) / v.length;
+  return { median: q(hz, 0.5), lo: q(hz, 0.1), hi: q(hz, 0.9), level: 20 * Math.log10(meanRms), voicedSec: v.length * 0.02, points: v.map(f => [f.t, f.hz]) };
+}
+//</pitch-core>
+async function analyze(x, sr, onProgress) {
+  const pre = prepSignal(x, sr), y = pre.y, fs = pre.fs;
+  const win = Math.round(fs * 0.05), hop = Math.round(fs * 0.02);
+  const minLag = Math.floor(fs / 400), maxLag = Math.ceil(fs / 60);
+  const buf = new Float32Array(maxLag + 3), frames = [];
+  const total = Math.max(0, Math.floor((y.length - win - maxLag - 2) / hop));
+  for (let k = 0; k < total; k++) {
+    const r = framePitch(y, k * hop, win, minLag, maxLag, fs, buf);
+    frames.push({ t: k * hop / fs, hz: r.hz, rms: r.rms });
+    if (k % 250 === 249) { if (onProgress) onProgress(k / total); await new Promise(res => setTimeout(res, 0)); }
+  }
+  const sum = summarize(frames);
+  if (sum) sum.duration = y.length / fs;
+  return sum;
+}
+function canvasCtx(cv, hgt) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 320;
+  cv.width = w * dpr; cv.height = hgt * dpr; cv.style.height = hgt + 'px';
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, hgt);
+  c.font = '12px ' + cssVar('--body');
+  return { c: c, w: w, h: hgt };
+}
+async function initCaps() {
+  refreshBrowserVoices();
+  try { if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { refreshBrowserVoices(); }; } catch (e) {}
+  if (!(window.claude && typeof window.claude.use === 'function')) return;
+  window.claude.use('tts').then(t => { if (t) { Voice.claude = t; if (typeof onVoiceReady === 'function') onVoiceReady(); } }).catch(() => {});
+}
+function sweep(f1, f2, dur) {
+  if (S.sound === false) return; const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.type = 'sine'; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.03); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+
+// ---------- Voice Gym 7: the workout ----------
+// A workout is a list of exercises in blocks, like a gym plan. The app leads every exercise: it shows what to do now,
+// counts the repeats and keeps time. Videos are optional demos. They never decide what is in the workout.
+
+// ---------- days ----------
+function day() { const k = todayKey(); if (!S.days) S.days = {}; if (!S.days[k]) S.days[k] = { done: [], check: {} }; const d = S.days[k]; if (!d.done) d.done = []; if (!d.check) d.check = {}; if (!d.x) d.x = {}; return d; }
+// A day counts when any exercise was done on it. "fin" keeps a finished day counted when the workout is started again.
+const didWork = d => !!(d && (d.fin || (d.done && d.done.length) || (d.check && Object.keys(d.check).length) || (d.x && Object.keys(d.x).length)));
+function practicedDays() { const t = todayKey(); return Object.keys(S.days || {}).filter(k => k !== t && didWork(S.days[k])).length; }
+// Days in a row. One missed day does not break the count. Two missed days in a row do.
+function streak() { const D = S.days || {}; let n = 0, miss = 0, i = didWork(D[todayKey()]) ? 0 : 1; while (miss < 2 && i < 4000) { if (didWork(D[dayKey(i)])) { n++; miss = 0; } else miss++; i++; } return n; }
+function bestStreak() {
+  const keys = Object.keys(S.days || {}).filter(k => didWork(S.days[k])).sort(); let best = 0, n = 0, prev = null;
+  keys.forEach(k => { const t = Date.parse(k + 'T12:00:00'); n = (prev != null && Math.round((t - prev) / 864e5) <= 2) ? n + 1 : 1; if (n > best) best = n; prev = t; });
+  return best;
+}
+const mins = s => Math.max(1, Math.round(s / 60));
+const mm = s => mins(s) + ' min';
+const isDone = id => day().x[id] != null;
+const seen = id => (S.seen || {})[id] || { n: 0, d: '' };
+function markSeen(id) { if (!id || !V[id]) return; if (!S.seen) S.seen = {}; const e = S.seen[id] || { n: 0, d: '' }, t = todayKey(); if (e.d !== t) { S.seen[id] = { n: e.n + 1, d: t }; save(); } }
+function soundToday() { const d = day(); return SOUNDS.find(s => s.id === d.sound) || SOUNDS.find(s => s.id === ROTATION[practicedDays() % ROTATION.length]) || SOUNDS[0]; }
+const textToday = () => day().easy ? EASY_TEXT : TEXTS[practicedDays() % TEXTS.length];
+
+// ---------- more videos and sources for the strength block ----------
+[['uM2TLN7nQW0', 189, 'Vocal function exercises, shown by Joseph Stemple', 'Joseph Stemple, the speech scientist who designed them'],
+ ['g49L2zE8AkE', 126, 'Vocal function exercises, Rotherham NHS', 'The Rotherham NHS Foundation Trust'],
+ ['_v2xYMHjxEQ', 223, 'Vocal function exercises, County Durham NHS', CD],
+ ['IeuY84lq3Iw', 442, 'Vocal function exercises, Fauquier ENT', FQ]].forEach(a => { if (!V[a[0]]) { VIDS.push([a[0], 'y', a[1], a[2], a[3]]); V[a[0]] = { id: a[0], k: 'y', s: a[1], t: a[2], by: a[3], note: '', th: '' }; } });
+POOL.strength = ['uM2TLN7nQW0', 'g49L2zE8AkE', '_v2xYMHjxEQ', 'IeuY84lq3Iw'];
+SRC.vfe = { t: 'Stemple and others (1994): four weeks of vocal function exercises in 35 women with healthy voices', u: 'https://read.qxmd.com/read/7987430/efficacy-of-vocal-function-exercises-as-a-method-of-improving-voice-production' };
+SRC.vfesteps = { t: 'The steps of the Vocal Function Exercises, as written in a clinical trial protocol', u: 'https://cdn.clinicaltrials.gov/large-docs/75/NCT03557775/Prot_SAP_000.pdf' };
+SRC.vfedose = { t: 'Bane (2016): vocal function exercises for healthy voices at three doses, six weeks', u: 'https://uknowledge.uky.edu/commdisorders_etds/8' };
+
+// ---------- level: how much of each exercise ----------
+// Level 1 for the first 7 finished workouts, level 2 up to 14, then level 3. Settings can fix a level by hand.
+const finished = () => Object.keys(S.days || {}).filter(k => S.days[k] && S.days[k].fin).length;
+const autoLevel = () => { const n = finished(); return n >= 14 ? 3 : n >= 7 ? 2 : 1; };
+const level = () => (S.level >= 1 && S.level <= 3) ? S.level : autoLevel();
+const byLv = a => a[level() - 1];
+
+// ---------- exercises ----------
+// One moment of an exercise: the word on the card, seconds, how the level on the card moves (from, to), which repeat it belongs to.
+const FILL = { up: [0, 1], down: [1, 0], full: [1, 1], rest: [0, 0] };
+const P = (t, s, f, n, o) => Object.assign({ t: t, s: s, f: FILL[f] || f || FILL.rest, n: n || 0 }, o || {});
+const MWORDS = [['mmm-morning', 'mmm-money', 'mmm-maybe'], ['mmm-Monday', 'mmm-many', 'mmm-more'], ['mmm-my name', 'mmm-my voice', 'mmm-my turn'], ['mmm-meeting', 'mmm-moment', 'mmm-message']];
+const CALLS = ['Hello!', 'Excuse me!', 'Good morning, everyone!', 'Can you hear me at the back?', 'Thank you all for coming!', 'One more thing!', 'Over here, please!', 'Let’s get started!'];
+const rot = (a, k, n) => { const out = []; for (let i = 0; i < n; i++) out.push(a[(k + i) % a.length]); return out; };
+const HOW_SOUND = {
+  wv: 'W: lips in a small circle. V: top teeth on the bottom lip.', th: 'Tongue tip between the teeth, air flowing.', r: 'Tongue pulled back. The tip touches nothing.',
+  ship: 'Tight smile for “sheep”. Relaxed for “ship”.', bad: 'Jaw drops for “bad”. Half open for “bed”.', ends: 'Keep your voice on to the very last sound.',
+  ng: 'Back of the tongue up. Hum through the nose.', h: 'Only breath, like fogging a mirror.', pool: 'Tight round lips for “pool”. Loose for “pull”.'
+};
+const EX = {
+  breath: { name: 'Breath', unit: 'breaths', how: 'In through the nose. Out on “sss”.',
+    script: () => { const a = []; for (let n = 1; n <= 6; n++) a.push(P('In', 4, 'up', n), P('Sss', byLv([8, 10, 12]), 'down', n)); return a; },
+    watch: ['51564143', 'Tc-_hoG4nec', '6mfSIPJtMak', 'zz0oE7yfBw8'] },
+  straw: { name: 'Straw', unit: 'slides', how: 'Hum “ooo” through a straw. Slide up, slide down.',
+    script: () => { const a = [], N = byLv([6, 8, 10]); for (let n = 1; n <= N; n++) a.push(P('Up', 3, 'up', n), P('Down', 3, 'down', n), P('Breathe', 2, 'rest', n)); return a; },
+    watch: ['0xYDvwvmBIM', '449461701', '3y8oAUhaMmM', 'dpx73fzipPY', 'jPi5O6UYEAs'] },
+  hum: { name: 'Hum', unit: 'hums', how: 'Lips closed, low and easy. Find the buzz in your chest.',
+    script: () => { const a = []; for (let n = 1; n <= 5; n++) a.push(P('Mmm', byLv([5, 6, 7]), 'up', n), P('Breathe', 2, 'rest', n)); return a; },
+    watch: ['rBoOyCLlCcU', '51568750', 'g1SNE84svMo', 'qwylUxmUacQ'] },
+  hold: { name: 'Hold', unit: 'holds', how: 'A soft, steady “eee”, as long as you can.', tap: 2, watch: POOL.strength },
+  glides: { name: 'Glides', unit: 'glides', how: 'Slide the word “knoll” low to high. Then high to low.',
+    script: () => { const a = [], k = byLv([2, 2, 3]); for (let n = 1; n <= k; n++) a.push(P('Up', 5, 'up', n), P('Breathe', 4, 'rest', n)); for (let n = k + 1; n <= 2 * k; n++) a.push(P('Down', 5, 'down', n), P('Breathe', 4, 'rest', n)); return a; },
+    watch: POOL.strength },
+  sigh: { name: 'Yawn and sigh', unit: 'sighs', how: 'One wide yawn. Then a low, lazy “ahhh”.',
+    script: () => { const a = [P('Yawn', 4, 'up', 0)]; for (let n = 1; n <= 5; n++) a.push(P('Ahhh', 4, 'down', n), P('Breathe', 2, 'rest', n)); return a; },
+    watch: ['7_MvlGKwLh0', '126264912', 'x8XDkMRjRjM'] },
+  mwords: { name: 'Hum into words', unit: 'rounds', how: 'Start every word on the hum, on the same low note.',
+    script: () => { const a = [], w = MWORDS[practicedDays() % MWORDS.length], R = byLv([2, 3, 3]); for (let n = 1; n <= R; n++) { w.forEach(x => a.push(P(x, 3, 'up', n))); a.push(P('Breathe', 2, 'rest', n)); } return a; },
+    watch: ['y0BDxKJAkDM', '51568750', '235912470', 'i_n4HewgS0Y'] },
+  count: { name: 'Count louder', unit: 'sets', how: 'Every number one step louder. Five fills the room.',
+    script: () => { const a = [], K = byLv([3, 4, 5]); for (let n = 1; n <= K; n++) { a.push(P('Breathe', 3, 'rest', n)); for (let i = 1; i <= 5; i++) a.push(P(String(i), i < 5 ? 1.3 : 1.9, [(i - 1) / 5, i / 5], n, { z: 0.46 + i * 0.108 })); } return a; },
+    watch: ['kdvFU4SZ-Ao', 'BlcNF7IltoI', 'CFXqyl4C1J4', 'flRikJBXAh8'] },
+  call: { name: 'Far wall', unit: 'calls', how: 'Send it to the far wall on your breath. No shouting.',
+    script: () => { const a = [], c = rot(CALLS, practicedDays() * 3, 4), R = byLv([1, 2, 2]); let n = 0; for (let r = 0; r < R; r++) c.forEach(x => { n++; a.push(P('Breathe', 2.5, 'up', n), P(x, 3.5, 'full', n)); }); return a; },
+    watch: ['BlcNF7IltoI', 'KxYBSN31ecg', 'kdvFU4SZ-Ao'] },
+  pataka: { name: 'Pa-ta-ka', unit: 'rounds', how: 'Sharp and even. Slow first, then fast.',
+    script: () => { const a = [P('Chew', 8, 'up', 0)], R = byLv([2, 3, 3]); for (let n = 1; n <= R; n++) a.push(P('pa-ta-ka', 10, 'up', n, { sub: 'slow ×5' }), P('pa-ta-ka', 5, 'up', n, { sub: 'fast ×5' }), P('Breathe', 2, 'rest', n)); return a; },
+    watch: ['30619245', 'uRdFtrv2yGA', '61402671', '30619569'] },
+  twister: { name: 'Tongue twister', unit: 'twisters', how: 'Every sound clear. Slow first, then fast.',
+    script: () => { const a = [], tw = rot(TWISTERS, practicedDays(), byLv([1, 2, 2])); tw.forEach((x, i) => a.push(P(x, 14, 'up', i + 1, { sub: 'slow ×3' }), P(x, 9, 'up', i + 1, { sub: 'fast ×3' }), P('Breathe', 2, 'rest', i + 1))); return a; },
+    watch: ['60695677', '_8tdqL5_Prc', 'uRdFtrv2yGA'] },
+  english: { name: () => soundToday().title, unit: 'pairs', how: () => HOW_SOUND[soundToday().id] || '',
+    script: () => { const a = [], s = soundToday(), R = byLv([1, 2, 2]); let n = 0; for (let r = 0; r < R; r++) s.pairs.forEach(p => { n++; a.push(P(p.join(' / '), 5, 'up', n, { say: p.join(', ') })); }); a.push(P(s.sentence, 18, 'up', n, { sub: '×3', say: s.sentence })); return a; },
+    watch: () => soundToday().vids },
+  read: { name: 'Read aloud', unit: 'min', how: 'Stand. Read it to the far wall.', sec: 120, watch: ['_-bgMB_lPyA', 'flRikJBXAh8', 'CZ--l8qeW70'] },
+  cool: { name: 'Cool down', unit: 'slides', how: 'A quiet “ooo” through the straw, sliding down.',
+    script: () => { const a = []; for (let n = 1; n <= 6; n++) a.push(P('Ooo', 6, 'down', n), P('Breathe', 2, 'rest', n)); return a; },
+    watch: ['449461701', '0xYDvwvmBIM'] }
+};
+const exName = id => typeof EX[id].name === 'function' ? EX[id].name() : EX[id].name;
+const exHow = id => typeof EX[id].how === 'function' ? EX[id].how() : EX[id].how;
+const exWatch = id => (typeof EX[id].watch === 'function' ? EX[id].watch() : EX[id].watch || []).filter((v, i, a) => V[v] && a.indexOf(v) === i);
+const exReps = id => EX[id].tap ? EX[id].tap : EX[id].script ? EX[id].script().reduce((m, p) => Math.max(m, p.n), 0) : 0;
+const exSec = id => EX[id].tap ? EX[id].tap * 26 : EX[id].script ? EX[id].script().reduce((a, p) => a + p.s, 3) : EX[id].sec || 60;
+const exDose = id => EX[id].script || EX[id].tap ? exReps(id) + ' ' + (exReps(id) === 1 ? EX[id].unit.replace(/s$/, '') : EX[id].unit) : mm(exSec(id));
+
+// ---------- today's workout ----------
+// Wake-up comes every day. The focus block changes with every practised day, the way a gym plan changes muscle groups.
+const FOCUS7 = [
+  { id: 'fuller', w: 'Fuller', ex: ['sigh', 'mwords'], pool: 'fuller' },
+  { id: 'louder', w: 'Louder', ex: ['count', 'call'], pool: 'loud' },
+  { id: 'clearer', w: 'Clearer', ex: ['pataka', 'twister'], pool: 'clear' }
+];
+const LENS7 = ['w', 'm', 'f'];
+const focusToday = () => FOCUS7[practicedDays() % FOCUS7.length];
+const lenNow = () => { const l = day().len7 || S.len7; return LENS7.indexOf(l) >= 0 ? l : 'f'; };
+function blocks(len) {
+  const f = focusToday(), b = [['Wake-up', ['breath', 'straw', 'hum']]];
+  if (len !== 'w') b.push(['Strength', ['hold', 'glides']], [f.w, f.ex]);
+  if (len === 'f') b.push(['Speak', ['english', 'read']], ['Cool-down', ['cool']]);
+  return b;
+}
+const stepsOf = len => [].concat.apply([], blocks(len).map(b => b[1]));
+const plan = () => stepsOf(lenNow());
+const planSec = len => stepsOf(len).reduce((a, id) => a + exSec(id) + 4, 0);
+const allDone = () => plan().every(isDone);
+// The best hold, in seconds: today's and of all days.
+const holdsToday = () => day().hold || [];
+const bestHold = () => { let b = 0; Object.keys(S.days || {}).forEach(k => (S.days[k].hold || []).forEach(v => { if (v > b) b = v; })); return b; };
+// One video for today's focus, the least played first, the ones that play inside first.
+function coachVideo() {
+  const ids = (POOL[focusToday().pool] || []).filter(id => V[id]);
+  return ids.map((id, i) => [id, i]).sort((x, y) => (V[y[0]].k === 'v') - (V[x[0]].k === 'v') || seen(x[0]).n - seen(y[0]).n || x[1] - y[1]).map(x => x[0])[0] || '';
+}
+
+// ---------- what sits behind the i of every exercise ----------
+const INFO7 = {
+  breath: { goal: 'Gives your voice more air, so it gets louder and steadier.',
+    steps: ['Stand up. Put one hand on your belly.', 'Breathe in through your nose for 4 counts. Your belly pushes your hand out.', 'Breathe out through your mouth on "sssss". Your belly pulls in.'],
+    right: 'Your belly and lower ribs widen. Your shoulders stay still.', avoid: 'Do not lift your shoulders. If you feel dizzy, breathe normally for a moment.',
+    why: 'Loudness comes from air. A low, full breath gives you volume without squeezing your throat.', src: [] },
+  straw: { goal: SLOT.straw.goal, steps: SLOT.straw.todo, right: SLOT.straw.right, avoid: SLOT.straw.avoid, why: SLOT.straw.throat + ' ' + SLOT.straw.why, src: SLOT.straw.src },
+  hum: { goal: 'Finds a full, buzzing tone in your chest and face. That is what makes a voice sound deeper and carry.',
+    steps: ['Put a hand on your chest.', 'With closed lips, make a low "mmm" until you feel a buzz under your hand.'],
+    right: 'You feel a buzz under your hand and on your lips.', avoid: 'Do not force your lowest note. If the sound creaks, go a little higher.',
+    why: 'Humming makes a full sound with very little effort, so you learn a strong tone without squeezing.', src: ['fife'] },
+  hold: { goal: 'Builds the strength and control of the small muscles that make your voice.',
+    steps: ['Take a full, low breath.', 'Tap the card and start a soft, steady "eee" on a comfortable note.', 'Keep it going as long as you can. Tap again when you stop.'],
+    right: 'The sound stays soft and even to the end.', avoid: 'Do not get louder to last longer. Keep it soft.',
+    why: 'This is the first of the Vocal Function Exercises, a set that speech therapists use to strengthen the voice. In a trial with 35 women with healthy voices, four weeks of these exercises increased how long they could hold a note and how wide their range was. The full clinical set has one more step on fixed notes, which a speech therapist teaches.', src: ['vfe', 'vfesteps', 'vfedose'] },
+  glides: { goal: 'Stretches your voice across its whole range, low to high and back.',
+    steps: ['Say the word "knoll" and slide it slowly from your lowest note up to your highest.', 'Breathe.', 'Then slide "knoll" from a high note down to your lowest.'],
+    right: 'One slow, smooth slide.', avoid: 'Do not push at the top. Breaks and wobbles are normal at first.',
+    why: 'These are the second and third of the Vocal Function Exercises: a slow stretch up and a slow slide down.', src: ['vfe', 'vfesteps'] },
+  sigh: { goal: 'Opens your throat and finds a full, relaxed low tone. That is what makes a voice sound deeper.',
+    steps: ['Yawn once with your mouth wide open. Feel the back of your throat open.', 'Keep that open throat and let out a low, lazy "ahhh", like a tired sigh.'],
+    right: 'Nothing scratches. The sigh falls by itself.', avoid: 'Do not force your lowest note. If the sound creaks, go a little higher.',
+    why: 'A yawn lowers your voice box and opens your throat, so the sound gets darker without pushing. Forcing the voice down tightens the throat and makes it creak.', src: ['fife', 'gic', 'fry'] },
+  mwords: { goal: 'Carries the buzz of the hum into real words.',
+    steps: ['Put a hand on your chest and start a low "mmm".', 'Open the hum into the word on the same low note.'],
+    right: 'The word keeps the buzz of the hum.', avoid: 'Do not force your lowest note. If the sound creaks, go a little higher.',
+    why: 'The chest buzz is your sign that the tone is full and not squeezed.', src: ['fife'] },
+  count: { goal: 'Makes your voice louder, so it carries across a room.',
+    steps: ['Take a low breath.', 'Count "one, two, three, four, five". Each number is one step louder. "One" is talking volume. "Five" fills the room.', 'Your voice goes a little higher as you get louder. That is normal.'],
+    right: '"Five" feels like talking to the back row of a big room, and your throat stays relaxed.', avoid: 'Do not shout from your throat. If it feels tight or scratchy, go one level down.',
+    why: 'Every voice goes a little higher as it gets louder. Here you get loud from your breath, with a loose throat.', src: ['loudpitch'] },
+  call: { goal: SLOT.loud.goal, steps: ['Stand. Pick a spot on the far wall.', 'Take a low breath, then send the phrase to that spot.', 'Keep your jaw loose and your shoulders down.'],
+    right: SLOT.loud.right, avoid: SLOT.loud.avoid, why: SLOT.loud.throat + ' ' + SLOT.loud.why, src: SLOT.loud.src },
+  pataka: { goal: 'Makes your consonants sharp, so people catch every word.',
+    steps: ['Chew a big imaginary gum for a few seconds. Use your whole face.', 'Say "pa-ta-ka" slowly 5 times, then fast 5 times. Every sound stays sharp.'],
+    right: 'Every "p", "t" and "k" stays sharp at speed.', avoid: 'Do not speed up until every sound is clear.',
+    why: 'Clear consonants need quick, loose lips and tongue. Actors do drills like this before a show.', src: [] },
+  twister: { goal: 'Makes your lips and tongue quick, so fast speech stays clear.',
+    steps: ['Say the line slowly 3 times.', 'Then faster 3 times, with every sound still clear.'],
+    right: 'You can say it fast with no slip.', avoid: 'Do not speed up until every sound is clear.',
+    why: 'Clear consonants need quick, loose lips and tongue. Actors do drills like this before a show.', src: [] },
+  read: { goal: SLOT.read.goal, steps: SLOT.read.todo, right: SLOT.read.right, avoid: SLOT.read.avoid, why: SLOT.read.throat + ' ' + SLOT.read.why, src: SLOT.read.src },
+  cool: { goal: SLOT.cool.goal, steps: SLOT.cool.todo, right: SLOT.cool.right, avoid: SLOT.cool.avoid, why: SLOT.cool.throat + ' ' + SLOT.cool.why, src: SLOT.cool.src }
+};
+function infoOf(id) {
+  if (id !== 'english') return INFO7[id];
+  const s = soundToday();
+  return { goal: s.goal, steps: s.steps, right: s.right, avoid: s.avoid, why: SLOT.say.throat + ' ' + SLOT.sound.why + ' ' + SLOT.say.why, src: ['pml', 'shadow', 'accent'] };
+}
+
+// ---------- checking the Vimeo videos one by one (open the page with #check) ----------
+function checkHtml() { return '<section class="lib"><h1>Video check</h1><p id="chkline">Loading every Vimeo video inside this page, one after another.</p><div class="frame" id="chkframe"></div><ol class="chk" id="chklist"></ol></section>'; }
+function runCheck() {
+  const ids = VIDS.filter(a => a[1] === 'v').map(a => a[0]); let i = 0, ok = 0;
+  const one = () => {
+    const box = $('#chkframe'), list = $('#chklist'); if (!box || !list) return;
+    if (i >= ids.length) { box.innerHTML = ''; $('#chkline').textContent = 'Finished. ' + ok + ' of ' + ids.length + ' loaded here.'; return; }
+    const id = ids[i], v = V[id]; let ready = false, len = 0, fin = false;
+    box.innerHTML = '<iframe src="https://player.vimeo.com/video/' + id + '?title=0&amp;byline=0&amp;portrait=0&amp;dnt=1&amp;playsinline=1" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" title="check"></iframe>';
+    const f = box.querySelector('iframe'), post = m => { try { f.contentWindow.postMessage(JSON.stringify({ method: m }), 'https://player.vimeo.com'); } catch (e) {} };
+    const done = () => { if (fin) return; fin = true; window.removeEventListener('message', onMsg); clearTimeout(t1); const good = ready && len > 0; if (good) ok++; const li = document.createElement('li'); li.className = good ? 'ok' : 'bad'; li.textContent = (good ? 'LOADS ' : ready ? 'NO LENGTH ' : 'NO LOAD ') + id + ' ' + v.t + (len ? ' (' + Math.round(len) + ' s, listed ' + v.s + ')' : ''); list.appendChild(li); $('#chkline').textContent = 'Checked ' + (i + 1) + ' of ' + ids.length + '.'; i++; setTimeout(one, 300); };
+    const onMsg = e => {
+      if (e.origin !== 'https://player.vimeo.com' || e.source !== f.contentWindow) return;
+      let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; }
+      if (!d) return;
+      if (d.event === 'ready') { ready = true; post('getDuration'); setTimeout(done, 2500); }
+      else if (d.method === 'getDuration') { len = d.value; done(); }
+    };
+    window.addEventListener('message', onMsg);
+    const t1 = setTimeout(done, 12000);
+  };
+  one();
+}
+
+// ---------- Voice Gym 7: the screens ----------
+const main = $('#main'), sheetEl = $('#sheet');
+// #demo and #check open the page with made-up progress and save nothing. They are for trying it out.
+const DEMO = location.hash === '#demo' || location.hash === '#check';
+// One bright colour per day. It moves on by one with every practised day, so today never looks like yesterday.
+const COLORS = ['#FFD60A', '#58B7FF', '#FF8E3C', '#34D17B'];
+const SPEED = DEMO ? 8 : 1;
+let view = 'today', cur = 0, R = null, player = null, adv = 0, single = '', backTo = 'library', libCat = 'all', sheetFrom = '', Desk = null, installState = 'unavailable', shownDay = '';
+
+const svg = d => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+const IC = {
+  play: svg('<path d="M8 5.14v13.72a1 1 0 0 0 1.54.84l10.6-6.86a1 1 0 0 0 0-1.68L9.54 4.3A1 1 0 0 0 8 5.14z" fill="currentColor"/>'),
+  pause: svg('<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/>'),
+  stop: svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/>'),
+  tick: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  info: svg('<circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.4" fill="currentColor"/>'),
+  gear: svg('<path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" fill="currentColor"/>'),
+  film: svg('<rect x="3" y="5" width="18" height="14" rx="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.2 9.2v5.6l4.8-2.8z" fill="currentColor"/>'),
+  flame: svg('<path fill-rule="evenodd" d="M13.2 1.5c.2 2.5-1 4.2-2.5 5.9-.4-1-1-1.7-1.9-2.1C8.9 8 6 10.3 6 14.7 6 18.7 8.7 22 12 22s6-3.3 6-7.3c0-5.2-3.3-8.2-4.8-13.2zM12 20c-1.5 0-2.7-1.2-2.7-2.8 0-1.7 1.3-2.7 2.7-4.7 1.4 2 2.7 3 2.7 4.7 0 1.6-1.2 2.8-2.7 2.8z" fill="currentColor"/>')
+};
+
+// ---------- small pieces ----------
+const dayColor = () => COLORS[practicedDays() % COLORS.length];
+const clock = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + pad(s % 60); };
+const daysWord = n => n + (n === 1 ? ' day' : ' days') + ' in a row';
+function weekHtml() {
+  const D = S.days || {}; let h = '', n = 0;
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(); dt.setDate(dt.getDate() - i); const on = didWork(D[dayKey(i)]); if (on) n++;
+    h += '<li class="' + (on ? 'on' : '') + (i === 0 ? ' now' : '') + '"><span aria-hidden="true">' + 'SMTWTFS'[dt.getDay()] + '</span><i></i></li>';
+  }
+  return '<ol class="week" role="img" aria-label="' + n + ' of the last 7 days">' + h + '</ol>';
+}
+function srcHtml(keys) { const a = (keys || []).filter(k => SRC[k]); return a.length ? '<p class="small">' + a.map(k => '<a href="' + SRC[k].u + '" target="_blank" rel="noopener">' + esc(SRC[k].t) + '</a>').join('; ') + '</p>' : ''; }
+// A video as a tile. The ones from Vimeo play inside this page. The ones from YouTube open in YouTube.
+function vcard(id, back) {
+  const v = V[id];
+  const inner = '<span class="th">' + (v.k === 'v' && v.th ? '<img src="' + v.th + '" alt="" loading="lazy">' : '<span class="ytm">' + IC.play + '</span><i class="ytl">YouTube</i>') + '<em>' + clock(v.s) + '</em></span><b>' + esc(v.t) + '</b>';
+  return v.k === 'v' ? '<button class="vcard" data-act="lib" data-id="' + id + '" data-back="' + (back || 'library') + '">' + inner + '</button>' : '<a class="vcard" href="' + vUrl(v) + '" target="_blank" rel="noopener" data-act="yt" data-id="' + id + '">' + inner + '</a>';
+}
+
+// ---------- today: the workout as a plan, block by block ----------
+function doseText(id) {
+  const h = holdsToday();
+  if (id === 'hold' && isDone(id) && h.length) return Math.max.apply(null, h).toFixed(1) + ' s';
+  return exDose(id);
+}
+function todayHtml() {
+  const len = lenNow(), p = plan(), f = focusToday(), run = streak();
+  const doneN = p.filter(isDone).length, fin = doneN === p.length, label = fin ? 'Again' : doneN ? 'Continue' : 'Start';
+  let h = '<section class="home"><div class="block"><div class="top"><span class="streak" role="img" aria-label="' + daysWord(run) + '">' + IC.flame + '<b>' + run + '</b></span>' + weekHtml() +
+    '<button class="icon" data-act="settings" aria-label="Settings">' + IC.gear + '</button></div>';
+  h += '<h1 class="word">' + esc(f.w) + '</h1>';
+  h += '<div class="lens" role="group" aria-label="Minutes today">' + LENS7.map(k => '<button data-act="len" data-len="' + k + '" aria-pressed="' + (k === len) + '">' + mm(planSec(k)) + '</button>').join('') + '</div></div>';
+  h += '<div class="plan">'; let i = 0;
+  blocks(len).forEach(b => {
+    h += '<h2>' + esc(b[0]) + '</h2><ol>' + b[1].map(id => {
+      const k = i++, dn = isDone(id);
+      return '<li><button class="xrow' + (dn ? ' done' : '') + '" data-act="start" data-i="' + k + '"><span class="mk" aria-hidden="true">' + (dn ? IC.tick : '') + '</span><b>' + esc(exName(id)) + '</b><span class="d">' + esc(doseText(id)) + '</span>' + (dn ? '<span class="vh">, done</span>' : '') + '</button></li>';
+    }).join('') + '</ol>';
+  });
+  const cv = coachVideo(); if (cv) h += '<h2>Watch</h2><div class="grid one">' + vcard(cv, 'today') + '</div>';
+  h += '</div><div class="startbar"><button class="go' + (fin ? ' quiet' : '') + '" data-act="start">' + (fin ? '' : IC.play) + '<span>' + label + '</span></button></div></section>';
+  return h;
+}
+// The Start button opens the first exercise that is still open. A row opens its own exercise.
+function start(at) {
+  const p = plan(); let k = p.findIndex(id => !isDone(id));
+  if (k < 0) { day().x = {}; k = 0; }
+  if (at >= 0 && at < p.length) k = at;
+  day().started = true; save(); audio(); cur = k; go('session');
+}
+function markX(id, reps) { const d = day(); d.x[id] = reps || 0; d.started = true; save(); paintSegs(); }
+
+// ---------- one exercise ----------
+function segsHtml(p) {
+  return '<ol class="segs" id="segs">' + p.map((id, i) => '<li class="' + (isDone(id) ? 'done' : '') + (i === cur ? ' cur' : '') + '"><button data-act="seg" data-i="' + i + '" aria-label="Exercise ' + (i + 1) + ' of ' + p.length + '"' + (i === cur ? ' aria-current="step"' : '') + '></button></li>').join('') + '</ol>';
+}
+function paintSegs() {
+  const el = $('#segs'); if (!el) return; const p = plan();
+  el.querySelectorAll('li').forEach((li, i) => { if (p[i]) li.className = (isDone(p[i]) ? 'done' : '') + (i === cur ? ' cur' : ''); });
+}
+function frameHtml(v) {
+  return '<div class="frame"><iframe id="vim" data-id="' + v.id + '" src="https://player.vimeo.com/video/' + v.id + '?title=0&amp;byline=0&amp;portrait=0&amp;dnt=1&amp;playsinline=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="' + esc(v.t) + '"></iframe></div>' +
+    '<p class="fallback" id="vfall" hidden><a href="https://vimeo.com/' + v.id + '" target="_blank" rel="noopener">Open on Vimeo</a></p>';
+}
+// The card that leads an exercise: the word to do now, which repeat it is, a level that rises and falls with the breath or the pitch.
+function drillHtml(id) {
+  const N = exReps(id);
+  return '<button class="dcard" id="dcard" data-act="drill" aria-label="Pause"><i class="lvl" id="dlvl"></i><span class="dtop"><b id="dcount">' + (N > 1 ? '1 / ' + N : '') + '</b><span class="pp" id="dpp">' + IC.pause + '</span></span>' +
+    '<span class="dmid"><span class="dtxt l" id="dtxt">Ready</span><span class="dsub" id="dsub"></span></span><span class="disc" id="ddisc" hidden>' + IC.play + '</span><i class="pbar" id="dbar"></i></button>';
+}
+// The stopwatch card for the hold: tap to start, tap to stop.
+function holdHtml(id) {
+  const b = bestHold();
+  return '<button class="dcard hold" id="dcard" data-act="hold" aria-label="Start the stopwatch"><span class="dtop"><b id="dcount">1 / ' + EX[id].tap + '</b><span id="dbest">' + (b ? 'Best ' + b.toFixed(1) : '') + '</span></span>' +
+    '<span class="dmid"><span class="dtxt" id="dtxt">0.0</span></span><span class="disc" id="ddisc">' + IC.play + '</span></button>';
+}
+function sessionHtml() {
+  const p = plan(); cur = Math.max(0, Math.min(cur, p.length - 1));
+  const id = p[cur], ex = EX[id], last = cur === p.length - 1, how = exHow(id);
+  let h = '<section class="sess"><header class="sbar"><button class="icon" data-act="exit" aria-label="Close">' + IC.x + '</button>' + segsHtml(p) + '<button class="icon" data-act="info" aria-label="About this exercise">' + IC.info + '</button></header>';
+  h += '<div class="sbody"><div class="col' + (id === 'read' ? ' txt' : '') + '">' + (ex.tap ? holdHtml(id) : ex.script ? drillHtml(id) : '');
+  h += '<h1 class="stitle" id="steptitle" tabindex="-1">' + esc(exName(id)) + '</h1>' + (how ? '<p class="cue">' + esc(how) + '</p>' : '');
+  if (id === 'read') { const x = textToday(); h += '<blockquote class="text"><p>' + esc(x.text) + '</p><footer>' + esc(x.author) + ', ' + esc(x.title) + (x.year ? ', ' + x.year : '') + '</footer></blockquote>'; }
+  h += (DEMO ? '<p class="dbg" id="dbg"></p>' : '') + '</div></div>';
+  h += '<footer class="dock"><div class="dockin">' + (exWatch(id).length ? '<button class="icon fillb" data-act="watch" aria-label="Watch a video of this exercise">' + IC.film + '</button>' : '') +
+    '<button class="go" data-act="next" id="nextbtn"><i class="fill"></i><span>' + (last ? 'Done' : 'Next') + '</span></button></div></footer></section>';
+  return h;
+}
+function playerHtml() {
+  const v = V[single];
+  return '<section class="sess"><header class="sbar"><button class="icon" data-act="exit" aria-label="Close">' + IC.x + '</button><span class="grow"></span><button class="icon" data-act="info" aria-label="About this video">' + IC.info + '</button></header>' +
+    '<div class="sbody"><div class="col">' + frameHtml(v) + '<h1 class="stitle" id="steptitle" tabindex="-1">' + esc(v.t) + '</h1>' + (DEMO ? '<p class="dbg" id="dbg"></p>' : '') + '</div></div></section>';
+}
+
+// ---------- leading an exercise ----------
+function dbg(t) { if (!DEMO) return; const e = $('#dbg'); if (e) e.textContent += (e.textContent ? ', ' : '') + t; }
+function stopDrill() { if (R) { clearInterval(R.iv); R = null; } }
+const sizeOf = t => t.length <= 4 ? '' : t.length <= 9 ? ' l' : t.length <= 34 ? ' m' : ' s';
+function enterPhase() {
+  const ph = R.ph[R.i], tx = $('#dtxt'), sub = $('#dsub'), cnt = $('#dcount');
+  if (tx) { tx.textContent = ph.t; tx.className = 'dtxt' + sizeOf(ph.t); tx.style.setProperty('--z', ph.z || 1); }
+  if (sub) sub.textContent = ph.sub || '';
+  if (ph.n) R.rep = ph.n;
+  if (cnt && R.N > 1) cnt.textContent = Math.max(1, ph.n) + ' / ' + R.N;
+  if (S.sound === false || ph.t === 'Ready' || ph.t === 'Breathe') return;
+  // A short rising sound for in and up, a falling one for out and down, a click for the rest. Words for English are spoken.
+  if (ph.say && voiceReady()) say(ph.say, 0, 0.85).catch(() => {});
+  else if (ph.f[1] > ph.f[0]) sweep(330, 495, 0.3);
+  else if (ph.f[1] < ph.f[0]) sweep(495, 330, 0.3);
+  else click();
+}
+function tickDrill() {
+  if (!R || R.tap || R.state !== 'run') return;
+  const now = Date.now(), dt = Math.min(0.3, (now - R.last) / 1000) * SPEED; R.last = now;
+  R.el += dt; R.all += dt;
+  let ph = R.ph[R.i];
+  while (R.el >= ph.s) {
+    R.el -= ph.s; R.i++;
+    if (R.i >= R.ph.length) { finishDrill(); return; }
+    ph = R.ph[R.i]; enterPhase();
+  }
+  const k = ph.s ? R.el / ph.s : 1, lv = $('#dlvl'), bar = $('#dbar');
+  if (lv) lv.style.height = (100 * (ph.f[0] + (ph.f[1] - ph.f[0]) * k)).toFixed(1) + '%';
+  if (bar) bar.style.width = Math.min(100, 100 * R.all / R.total).toFixed(2) + '%';
+}
+// Every exercise starts by itself after three seconds, the way the videos do. A tap on the card pauses it.
+function mountDrill() {
+  stopDrill(); const id = plan()[cur], ex = EX[id]; if (!ex) return;
+  if (ex.tap) { R = { id: id, tap: true, N: ex.tap, vals: [], state: 'idle', iv: 0, t0: 0 }; return; }
+  if (!ex.script) return;
+  const ph = [P('Ready', 3, 'rest', 0)].concat(ex.script());
+  R = { id: id, ph: ph, i: 0, el: 0, all: 0, total: ph.reduce((a, p) => a + p.s, 0), N: exReps(id), rep: 0, state: 'run', last: Date.now(), iv: 0 };
+  enterPhase(); R.iv = setInterval(tickDrill, 50);
+}
+function setPaused(on) {
+  if (!R || R.tap || R.state === 'done') return;
+  R.state = on ? 'pause' : 'run'; R.last = Date.now();
+  const c = $('#dcard'), d = $('#ddisc'), pp = $('#dpp');
+  if (c) { c.classList.toggle('paused', on); c.setAttribute('aria-label', on ? 'Go on' : 'Pause'); }
+  if (d) d.hidden = !on;
+  if (pp) pp.hidden = on;
+}
+function finishDrill() {
+  const id = R.id, n = R.N; clearInterval(R.iv); R.state = 'done'; R.rep = n;
+  const tx = $('#dtxt'), sub = $('#dsub'), lv = $('#dlvl'), bar = $('#dbar'), pp = $('#dpp'), c = $('#dcard');
+  if (tx) { tx.className = 'dtxt'; tx.style.setProperty('--z', 1); tx.innerHTML = IC.tick; }
+  if (sub) sub.textContent = ''; if (lv) lv.style.height = '0%'; if (bar) bar.style.width = '100%'; if (pp) pp.hidden = true;
+  if (c) c.setAttribute('aria-label', 'Done');
+  markX(id, n); chime(); startAdv();
+}
+// The hold: the number counts up while the sound lasts. The longest one of all days is kept as the best.
+function holdTap() {
+  if (!R || !R.tap || R.state === 'done') return; cancelAdv(); audio();
+  const tx = $('#dtxt'), d = $('#ddisc'), c = $('#dcard'), k = DEMO ? 6 : 1;
+  if (R.state === 'idle') {
+    R.state = 'run'; R.t0 = Date.now(); click();
+    if (d) d.innerHTML = IC.stop; if (c) { c.classList.remove('pr'); c.setAttribute('aria-label', 'Stop the stopwatch'); }
+    R.iv = setInterval(() => { const e = $('#dtxt'); if (e && R && R.tap && R.state === 'run') e.textContent = ((Date.now() - R.t0) / 1000 * k).toFixed(1); }, 100);
+    return;
+  }
+  clearInterval(R.iv);
+  const v = Math.round((Date.now() - R.t0) / 100 * k) / 10;
+  if (v < 1) { R.state = 'idle'; if (tx) tx.textContent = '0.0'; if (d) d.innerHTML = IC.play; return; } // a slip of the finger does not count
+  const before = bestHold(), dd = day(); if (!dd.hold) dd.hold = []; dd.hold.push(v); R.vals.push(v); save(); click();
+  if (tx) tx.textContent = v.toFixed(1);
+  const bs = $('#dbest'); if (bs) bs.textContent = 'Best ' + Math.max(before, v).toFixed(1);
+  if (c && before > 0 && v > before) c.classList.add('pr');
+  if (R.vals.length >= R.N) { R.state = 'done'; if (d) d.innerHTML = IC.tick; if (c) c.setAttribute('aria-label', 'Done'); markX(R.id, R.N); chime(); startAdv(); return; }
+  R.state = 'idle'; if (d) d.innerHTML = IC.play; if (c) c.setAttribute('aria-label', 'Start the stopwatch');
+  const cnt = $('#dcount'); if (cnt) cnt.textContent = (R.vals.length + 1) + ' / ' + R.N;
+}
+
+// ---------- the Vimeo player: listen for ready, play and the end ----------
+function mountVimeo(onEnd) {
+  const f = $('#vim'); if (!f) return;
+  const id = f.dataset.id, me = { dead: false, ready: false, dur: 0, at: 0, ended: false, names: {} };
+  const post = (m, val) => { try { f.contentWindow.postMessage(JSON.stringify(val === undefined ? { method: m } : { method: m, value: val }), 'https://player.vimeo.com'); } catch (e) {} };
+  // The end of a video is taken from any of three signs, because the player does not always send all of them.
+  const end = why => { if (me.ended) return; me.ended = true; dbg('end (' + why + ')'); if (onEnd) onEnd(); };
+  const onMsg = e => {
+    if (me.dead || e.origin !== 'https://player.vimeo.com' || e.source !== f.contentWindow) return;
+    let d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; }
+    if (!d) return;
+    if (d.event && d.event !== 'ready' && !me.names[d.event]) { me.names[d.event] = 1; dbg(d.event); }
+    if (d.event === 'ready') {
+      if (me.ready) return; me.ready = true; dbg('ready');
+      // Vimeo's player answers to old and new event names: the end arrives as "finish" or as "ended".
+      ['play', 'pause', 'finish', 'ended', 'playProgress', 'timeupdate'].forEach(n => post('addEventListener', n)); post('getDuration');
+      if (DEMO) post('setVolume', 0);
+      post('play'); // starts by itself where the browser allows it. Where it does not, the video waits for a tap.
+    }
+    else if (d.event === 'play') { me.ended = false; markSeen(id); }
+    else if (d.event === 'ended' || d.event === 'finish') end(d.event);
+    else if ((d.event === 'timeupdate' || d.event === 'playProgress') && d.data) {
+      me.at = +d.data.seconds || 0; if (d.data.duration) me.dur = +d.data.duration;
+      if (me.dur > 5 && (me.dur - me.at <= 0.3 || d.data.percent >= 0.999)) end('time');
+    }
+    else if (d.event === 'pause') { if (me.dur > 5 && me.dur - me.at <= 1) end('pause at the end'); }
+    else if (d.method === 'getDuration') me.dur = +d.value || 0;
+  };
+  window.addEventListener('message', onMsg);
+  const t = setTimeout(() => { if (!me.dead && !me.ready) { const e = $('#vfall'); if (e) e.hidden = false; } }, 10000);
+  me.stop = () => { me.dead = true; clearTimeout(t); window.removeEventListener('message', onMsg); };
+  player = me;
+}
+// When an exercise ends, the next one opens by itself after a few seconds.
+function startAdv() {
+  cancelAdv(); const b = $('#nextbtn'); if (!b) return;
+  const ms = reduceMotion() ? 2500 : DEMO ? 1500 : 4000;
+  b.style.setProperty('--advt', ms + 'ms'); void b.offsetWidth; b.classList.add('adv');
+  adv = setTimeout(() => { adv = 0; next(); }, ms);
+}
+function cancelAdv() { if (adv) { clearTimeout(adv); adv = 0; } const b = $('#nextbtn'); if (b) b.classList.remove('adv'); }
+
+// ---------- done ----------
+function finishHtml() {
+  const d = day(), n = streak(), h = holdsToday(), top = h.length ? Math.max.apply(null, h) : 0;
+  let before = 0; Object.keys(S.days || {}).forEach(k => { if (k !== todayKey()) (S.days[k].hold || []).forEach(v => { if (v > before) before = v; }); });
+  return '<section class="fin"><div class="medalbox" aria-hidden="true"><i class="wave"></i><i class="wave"></i><i class="wave"></i><div class="medal">' + IC.tick + '</div></div>' +
+    '<p class="finnum" role="img" aria-label="' + daysWord(n) + '">' + IC.flame + '<b id="finnum">' + n + '</b></p>' + weekHtml() +
+    (top && before && top > before ? '<p class="pr">New best hold, ' + top.toFixed(1) + ' s</p>' : '') +
+    '<h1 class="q" id="fintitle" tabindex="-1">My voice today</h1><div class="feel" role="group" aria-labelledby="fintitle">' + CHECKS.map(c => '<button data-act="feel" data-q="' + c.id + '" aria-pressed="' + (d.check[c.id] === 2) + '">' + esc(c.short) + '</button>').join('') + '</div>' +
+    '<button class="go" data-act="tab" data-tab="today"><span>Done</span></button></section>';
+}
+// The number of days in a row counts up by one, the first time a day is finished.
+function countUp() {
+  const e = $('#finnum'); if (!e || reduceMotion()) return; const n = +e.textContent; if (n < 2) return;
+  e.textContent = n - 1;
+  setTimeout(() => { const x = $('#finnum'); if (x) { x.textContent = n; x.classList.add('pop'); } }, 700);
+}
+
+// ---------- all videos ----------
+const VOICE_IDS = () => [].concat(POOL.loosen, POOL.breathe, POOL.straw, POOL.strength, POOL.fuller, POOL.clear, POOL.loud, POOL.full, ['51608676']);
+const ENGLISH_IDS = () => [].concat.apply([], SOUNDS.map(s => s.vids)).concat(POOL.extra.filter(id => id !== '51608676'));
+function libraryHtml() {
+  let ids = libCat === 'voice' ? VOICE_IDS() : libCat === 'eng' ? ENGLISH_IDS() : VOICE_IDS().concat(ENGLISH_IDS());
+  ids = ids.filter((id, i) => V[id] && ids.indexOf(id) === i);
+  ids = ids.filter(id => V[id].k === 'v').concat(ids.filter(id => V[id].k !== 'v'));
+  return '<section class="lib"><h1 id="libtitle" tabindex="-1">Videos</h1><div class="cats" role="group" aria-label="Kind">' + [['all', 'All'], ['voice', 'Voice'], ['eng', 'English']].map(c => '<button data-act="cat" data-c="' + c[0] + '" aria-pressed="' + (c[0] === libCat) + '">' + c[1] + '</button>').join('') + '</div><div class="grid">' + ids.map(id => vcard(id)).join('') + '</div></section>';
+}
+
+// ---------- progress ----------
+function progressHtml() {
+  const D = S.days || {}, run = streak(), best = Math.max(bestStreak(), run), total = Object.keys(D).filter(k => didWork(D[k])).length;
+  const now = new Date(), tk = todayKey(), first = new Date(now); first.setDate(now.getDate() - now.getDay() - 28);
+  let cells = 'SMTWTFS'.split('').map(c => '<span class="h" aria-hidden="true">' + c + '</span>').join('');
+  for (let i = 0; i < 35; i++) { const dt = new Date(first); dt.setDate(first.getDate() + i); const k = fmtDate(dt); cells += '<i class="' + (didWork(D[k]) ? 'on' : '') + (k === tk ? ' now' : '') + (k > tk ? ' fut' : '') + '">' + dt.getDate() + '</i>'; }
+  let h = '<section class="prog"><h1 id="progtitle" tabindex="-1">Progress</h1><div class="stats"><div class="s1"><b role="img" aria-label="' + daysWord(run) + '">' + IC.flame + run + '</b><span>Streak</span></div><div><b>' + best + '</b><span>Best</span></div><div><b>' + level() + '</b><span>Level</span></div></div>';
+  h += '<div class="cal" role="img" aria-label="' + total + (total === 1 ? ' day' : ' days') + ' practised">' + cells + '</div>';
+  const hs = Object.keys(D).sort().filter(k => D[k] && D[k].hold && D[k].hold.length).slice(-14).map(k => Math.max.apply(null, D[k].hold));
+  if (hs.length) {
+    const mx = Math.max.apply(null, hs);
+    h += '<h2>Hold<span>Best ' + bestHold().toFixed(1) + ' s</span></h2><div class="bars" role="img" aria-label="Longest hold of each day, in seconds: ' + hs.map(v => v.toFixed(1)).join(', ') + '">' + hs.map(v => '<i style="height:' + Math.max(6, Math.round(100 * v / mx)) + '%"><em>' + v.toFixed(0) + '</em></i>').join('') + '</div>';
+  }
+  const fd = Object.keys(D).map(k => D[k]).filter(d => d && d.check && Object.keys(d.check).length);
+  if (fd.length) {
+    const cnt = CHECKS.map(c => fd.filter(d => d.check[c.id] === 2).length), mx = Math.max.apply(null, cnt.concat([1]));
+    h += '<h2>My voice</h2><ul class="trend">' + CHECKS.map((c, i) => '<li><span>' + esc(c.short) + '</span><span class="tbar"><i style="width:' + Math.round(100 * cnt[i] / mx) + '%"></i></span><b>' + cnt[i] + '</b></li>').join('') + '</ul>';
+  }
+  return h + '</section>';
+}
+
+// ---------- sheets: settings, the details behind the i, videos for an exercise, and About ----------
+const sheetWrap = (title, body) => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sht"><header><h2 id="sht" tabindex="-1">' + esc(title) + '</h2><button class="icon" data-act="sheet-close" aria-label="Close">' + IC.x + '</button></header>' + body + '</div>';
+function infoHtml() {
+  if (view === 'player') { const v = V[single]; return sheetWrap(v.t, '<p class="by">' + esc(v.by) + '</p>' + (v.note ? '<p>' + esc(v.note) + '</p>' : '')); }
+  const id = plan()[cur], x = infoOf(id); let h = '';
+  if (x.goal) h += '<p>' + esc(x.goal) + '</p>';
+  if (x.steps && x.steps.length) h += '<h3>How</h3><ol>' + x.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>';
+  if (x.right) h += '<h3>Right</h3><p>' + esc(x.right) + '</p>';
+  if (x.avoid) h += '<h3>Avoid</h3><p>' + esc(x.avoid) + '</p>';
+  h += '<h3>Why</h3><p>' + esc(x.why) + '</p>' + srcHtml(x.src);
+  if (id === 'read') h += '<button class="rowbtn" data-act="easy">' + (day().easy ? 'Back to today’s text' : 'Easier text') + '</button>';
+  return sheetWrap(exName(id), h);
+}
+function watchHtml() { const id = plan()[cur]; return sheetWrap(exName(id), '<div class="grid">' + exWatch(id).map(v => vcard(v, 'session')).join('') + '</div>'); }
+function settingsHtml() {
+  const snd = soundToday(), lv = (S.level >= 1 && S.level <= 3) ? S.level : 0;
+  let h = '<h3 id="l-eng">English sound</h3><div class="chipsrow" role="group" aria-labelledby="l-eng">' + SOUNDS.map(s => '<button data-act="sound-pick" data-id="' + s.id + '" aria-pressed="' + (s.id === snd.id) + '">' + esc(s.title) + '</button>').join('') + '</div>';
+  h += '<h3 id="l-lv">Level</h3><div class="chipsrow" role="group" aria-labelledby="l-lv">' + [[0, 'Auto'], [1, '1'], [2, '2'], [3, '3']].map(x => '<button data-act="level-pick" data-id="' + x[0] + '" aria-pressed="' + (x[0] === lv) + '">' + x[1] + '</button>').join('') + '</div>';
+  h += '<div class="srow"><span id="l-snd">Sounds</span><button class="sw" role="switch" aria-labelledby="l-snd" aria-checked="' + (S.sound !== false) + '" data-act="sound"></button></div>';
+  if (installState === 'available') h += '<button class="rowbtn" data-act="install">Install app</button>';
+  return sheetWrap('Settings', h + '<button class="rowbtn" data-act="about">About</button>');
+}
+function fontProbe() {
+  try {
+    const c = document.createElement('canvas').getContext('2d'), t = 'Voice Gym 0123456789 quick brown fox';
+    const w = f => { c.font = '800 40px ' + f; return Math.round(c.measureText(t).width); };
+    return 'Typeface check, text width in px: page font ' + w(getComputedStyle(document.body).fontFamily) + ', Helvetica Neue ' + w('"Helvetica Neue"') + ', Arial ' + w('Arial') + ', Times ' + w('"Times New Roman"') + '.';
+  } catch (e) { return ''; }
+}
+function aboutHtml() {
+  const here = VIDS.filter(a => a[1] === 'v').length;
+  let h = '<p>A daily workout for your voice. Wake-up comes every day. Strength is built on the Vocal Function Exercises that speech therapists use. The focus block changes every day: fuller, louder, clearer. Speak puts it into real sentences.</p>';
+  h += '<p>Levels add repeats and seconds. Level 2 starts after 7 finished workouts, level 3 after 14. The size of those steps was chosen for this app. It does not come from a study. If your throat feels tired, pick a lower level in Settings.</p>';
+  h += '<p>Days in a row: one missed day does not break the count. Two missed days in a row do.</p>';
+  h += '<p>The videos are demos, not part of the workout. ' + here + ' play inside this app. The other ' + (VIDS.length - here) + ' are on YouTube and open there.</p>';
+  h += '<h3>Why your throat gets tired when you talk</h3><p>Your throat strains when it does work that your breath should do. The usual causes:</p><ul><li><b>Shallow breath.</b> With little air behind the sound, the muscles around your voice box squeeze to keep it going.</li><li><b>Getting loud from the throat.</b> Tightening your throat to be louder, instead of using more air.</li><li><b>Forcing a deeper voice.</b> Holding your voice lower than is natural tightens the throat and often makes it creak.</li><li><b>Talking fast without pauses.</b> You get short of air and squeeze out the end of each sentence.</li><li><b>A dry throat.</b> Too little water makes everything rub harder.</li></ul><p>Each exercise fixes one of these. Tap the i inside an exercise to see how.</p><p>This is training for a healthy voice, not treatment. A tired throat after talking should ease within a day. Hoarse for more than two weeks, pain when speaking, or a voice that keeps cutting out? See a doctor or a speech-language pathologist (a voice therapist).</p>';
+  h += '<h3>What the workout is based on</h3><ul>' + Object.keys(SRC).map(k => '<li><a href="' + SRC[k].u + '" target="_blank" rel="noopener">' + esc(SRC[k].t) + '</a></li>').join('') + '</ul>';
+  h += '<p class="small">Some teachers in the videos also sell courses, for example Rachel’s English, Hadar Shemesh and Heather Hansen. Nothing in this app is paid for.</p><p class="small" id="syncnote">' + syncText() + '</p>' + (DEMO ? '<p class="small">' + esc(fontProbe()) + '</p>' : '');
+  return sheetWrap('About', h);
+}
+function openSheet(kind, from) {
+  if (from) sheetFrom = from;
+  if (R && !R.tap && R.state === 'run') setPaused(true);
+  sheetEl.innerHTML = kind === 'info' ? infoHtml() : kind === 'watch' ? watchHtml() : kind === 'about' ? aboutHtml() : settingsHtml();
+  sheetEl.hidden = false; document.body.classList.add('noscroll');
+  const t = $('#sht'); if (t) { try { t.focus({ preventScroll: true }); } catch (e) {} }
+}
+function closeSheet() {
+  if (sheetEl.hidden) return;
+  sheetEl.hidden = true; sheetEl.innerHTML = ''; document.body.classList.remove('noscroll');
+  const b = sheetFrom && $(sheetFrom); sheetFrom = ''; if (b) { try { b.focus(); } catch (e) {} }
+}
+
+// ---------- the Mac app (only inside the Claude desktop app) ----------
+function iconPng() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const rr = (x, y, w, hgt, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hgt, r); g.arcTo(x + w, y + hgt, x, y + hgt, r); g.arcTo(x, y + hgt, x, y, r); g.arcTo(x, y, x + w, y, r); g.fill(); };
+    g.fillStyle = '#000000'; rr(12, 12, 232, 232, 54);
+    g.fillStyle = '#FFD60A'; [[62, 64], [100, 124], [138, 92], [176, 44]].forEach(b => rr(b[0], 128 - b[1] / 2, 20, b[1], 10));
+    return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+}
+async function initDesktop() {
+  if (!(window.claude && typeof window.claude.use === 'function')) return;
+  let desk = null; try { desk = await window.claude.use('desktop'); } catch (e) {}
+  if (!desk) return; Desk = desk;
+  try { const png = iconPng(); if (png && desk.app && desk.app.dock) desk.app.dock.setIcon(png).catch(() => {}); } catch (e) {}
+  try { if (desk.window && desk.window.setOptions) desk.window.setOptions({ width: 560, height: 900, minWidth: 380, minHeight: 600 }).catch(() => {}); } catch (e) {}
+  try { installState = desk.install ? await desk.install.state() : 'unavailable'; } catch (e) { installState = 'unavailable'; }
+}
+
+// ---------- drawing the page ----------
+function stopAll() {
+  stopDrill(); cancelAdv();
+  if (player) { player.stop(); player = null; }
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+}
+function render() {
+  stopAll();
+  document.body.dataset.view = view; shownDay = todayKey();
+  document.documentElement.style.setProperty('--day', dayColor());
+  main.innerHTML = view === 'session' ? sessionHtml() : view === 'finish' ? finishHtml() : view === 'library' ? libraryHtml() : view === 'player' ? playerHtml() : view === 'progress' ? progressHtml() : view === 'check' ? checkHtml() : todayHtml();
+  document.querySelectorAll('#tabs button').forEach(b => { if (b.dataset.tab === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if ($('#vim')) mountVimeo(null);
+  if (view === 'session') mountDrill();
+  if (view === 'check') runCheck();
+}
+function go(v) {
+  view = v; closeSheet(); render(); window.scrollTo(0, 0);
+  main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
+  const t = $('#steptitle') || $('#fintitle') || $('#libtitle') || $('#progtitle');
+  if (t && view !== 'today') { try { t.focus({ preventScroll: true }); } catch (e) {} }
+}
+function next() {
+  const p = plan(), id = p[cur]; cancelAdv();
+  // Leaving an exercise early still ticks it off, with the repeats that were done.
+  if (id && !isDone(id)) markX(id, R ? (R.tap ? R.vals.length : Math.max(0, (R.rep || 1) - 1)) : 1);
+  if (cur < p.length - 1) { cur++; go('session'); return; }
+  const d = day(), first = !d.fin; d.fin = 1; save(); chime(); go('finish'); if (first) countUp();
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) { if (e.target === sheetEl) closeSheet(); return; }
+  const a = el.dataset.act, id = el.dataset.id;
+  if (a === 'tab') go(el.dataset.tab);
+  else if (a === 'len') { day().len7 = S.len7 = el.dataset.len; save(); render(); const b = $('.lens [aria-pressed=true]'); if (b) { try { b.focus({ preventScroll: true }); } catch (x) {} } }
+  else if (a === 'start') start(el.dataset.i === undefined ? -1 : +el.dataset.i);
+  else if (a === 'seg') { cur = +el.dataset.i; go('session'); }
+  else if (a === 'next') next();
+  else if (a === 'exit') go(view === 'player' ? backTo : 'today');
+  else if (a === 'drill') { cancelAdv(); if (R && !R.tap && R.state !== 'done') { setPaused(R.state === 'run'); audio(); } }
+  else if (a === 'hold') holdTap();
+  else if (a === 'yt') markSeen(id);
+  else if (a === 'feel') { const d = day(), q = el.dataset.q; if (d.check[q] === 2) delete d.check[q]; else d.check[q] = 2; save(); el.setAttribute('aria-pressed', d.check[q] === 2); }
+  else if (a === 'lib') { single = id; backTo = el.dataset.back || 'library'; go('player'); }
+  else if (a === 'cat') { libCat = el.dataset.c; render(); const b = $('.cats [aria-pressed=true]'); if (b) { try { b.focus({ preventScroll: true }); } catch (x) {} } }
+  else if (a === 'settings') openSheet('settings', '[data-act=settings]');
+  else if (a === 'info') openSheet('info', '[data-act=info]');
+  else if (a === 'watch') openSheet('watch', '[data-act=watch]');
+  else if (a === 'about') openSheet('about');
+  else if (a === 'sheet-close') closeSheet();
+  else if (a === 'easy') { day().easy = !day().easy; save(); closeSheet(); render(); }
+  else if (a === 'sound-pick') { day().sound = id; save(); el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); render(); }
+  else if (a === 'level-pick') { S.level = +id || 0; save(); el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el)); render(); }
+  else if (a === 'sound') { S.sound = S.sound === false; save(); el.setAttribute('aria-checked', S.sound !== false); if (S.sound !== false) { audio(); chime(); } }
+  else if (a === 'install') { if (Desk && Desk.install) Desk.install.request().then(r => { if (r === 'installed') { installState = 'installed'; el.remove(); } }).catch(() => {}); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!sheetEl.hidden) closeSheet(); else if (view === 'session' || view === 'player') go(view === 'player' ? backTo : 'today'); return; }
+  if (!sheetEl.hidden) {
+    if (e.key !== 'Tab') return;
+    const f = sheetEl.querySelectorAll('button, a[href]'); if (!f.length) return;
+    const a = f[0], z = f[f.length - 1];
+    if (!sheetEl.contains(document.activeElement) || document.activeElement.id === 'sht') { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+    else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    return;
+  }
+  if (view !== 'session' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowRight') next();
+  else if (e.key === 'ArrowLeft' && cur > 0) { cur--; go('session'); }
+});
+// An exercise pauses when the page is out of sight. A page left open overnight shows the new day when it is looked at again.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (R && !R.tap && R.state === 'run') setPaused(true); return; }
+  if (shownDay !== todayKey() && !R && sheetEl.hidden && (view === 'today' || view === 'progress' || view === 'finish')) { view = view === 'finish' ? 'today' : view; render(); }
+});
+function onRemoteState() { if (sheetEl.hidden && view !== 'session' && view !== 'player' && view !== 'check') render(); }
+function onVoiceReady() {}
+
+// ---------- start ----------
+// The demo starts with made-up progress, so every screen has something to show. Nothing from it is saved, and it makes no sound.
+if (DEMO) {
+  S = Object.assign({}, DEFAULTS, { days: {} });
+  [1, 2, 3, 5, 6, 7].forEach((i, k) => { S.days[dayKey(i)] = { done: [], x: { breath: 6, straw: 6, hum: 5, hold: 2 }, hold: [10 + (5 - k) * 0.8, 11.2 + (5 - k) * 0.7], check: i % 2 ? { louder: 2, awake: 2 } : { deeper: 2 }, fin: 1 }; });
+  S.sound = false;
+}
+try { const t = todayKey(); Object.keys(S.days || {}).forEach(k => { if (k !== t && S.days[k] && S.days[k].plans) delete S.days[k].plans; }); } catch (e) {}
+if (location.hash === '#check') view = 'check';
+render();
+initCaps();
+if (!DEMO) initRemote();
+initDesktop();
+
+})();</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+</body>
+</html>
